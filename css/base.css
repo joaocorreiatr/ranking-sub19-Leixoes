@@ -1,0 +1,59 @@
+/* ===== Tokens ===== */
+:root {
+  --red: #e10a1e;
+  --red-escuro: #a3000f;
+  --ouro: #f5c542;
+  --prata: #cfd6de;
+  --bronze: #d38a4f;
+  --sobe: #34d399;
+  --desce: #f87171;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+  /* Bahnschrift vem com o Windows 10: condensada, ótima para marcadores. */
+  --f-cond: "Bahnschrift", "Barlow Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: var(--f-ui);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  text-rendering: optimizeLegibility;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+img { display: block; }
+[hidden] { display: none !important; }
+
+.a-carregar {
+  min-height: 100vh; display: grid; place-content: center; gap: 16px; text-align: center;
+  font: 600 18px var(--f-ui); color: #888; background: #0b0b0d;
+}
+.a-carregar.erro { color: #fca5a5; padding: 24px; }
+.a-carregar button { margin-top: 12px; padding: 10px 18px; border-radius: 10px; border: 0; background: var(--red); color: #fff; font-weight: 700; }
+
+/* ===== Página inicial (escolha do modo) ===== */
+.pagina-inicio { background: #0b0b0d; color: #fff; }
+.inicio {
+  min-height: 100vh; max-width: 440px; margin: 0 auto; padding: 48px 20px;
+  display: flex; flex-direction: column; justify-content: center; gap: 14px;
+}
+.inicio-marca { text-align: center; margin-bottom: 18px; }
+.inicio-marca img { margin: 0 auto 14px; }
+.inicio-marca h1 { margin: 0; font: 700 34px/1.1 var(--f-cond); font-stretch: 75%; text-transform: uppercase; letter-spacing: 0.02em; }
+.inicio-marca p { margin: 6px 0 0; color: rgb(255 255 255 / 0.6); }
+.inicio-opcao {
+  display: block; padding: 18px 20px; border-radius: 16px; text-decoration: none; color: inherit;
+  background: #17171b;
+  border: 1px solid transparent;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 8px 24px rgb(0 0 0 / 0.35);
+  transition-property: scale, background-color; transition-duration: 150ms; transition-timing-function: ease-out;
+}
+.inicio-opcao:active { scale: 0.96; }
+@media (hover: hover) and (pointer: fine) { .inicio-opcao:hover { background: #1f1f25; } }
+.inicio-opcao strong { display: block; font-size: 19px; margin-bottom: 4px; }
+.inicio-opcao span { color: rgb(255 255 255 / 0.62); font-size: 15px; }
+.inicio-nota { text-align: center; color: rgb(255 255 255 / 0.45); font-size: 13px; margin-top: 8px; }
