@@ -351,7 +351,7 @@ export async function montar(raiz, be) {
         <div class="espaco-acao"></div>
         <div class="acao">
           <span class="acao-resumo">${es.length ? esc(resumo(es)) : 'Escolhe quem ganhou'}</span>
-          <button class="btn prim grande" id="registar" ${es.length ? '' : 'disabled'}>Registar</button>
+          <button class="btn prim grande troca" id="registar" ${es.length ? '' : 'disabled'}><span class="lbl lbl-a">Registar</span><span class="lbl lbl-b" aria-hidden="true">✓ Registado</span></button>
         </div>`;
 
       // pincéis
@@ -419,6 +419,11 @@ export async function montar(raiz, be) {
       </button>`;
     }
 
+    function pilha(cor) {
+      const ms = membros(cor), n = ms.length;
+      return `<span class="pilha">${ms.slice(0, 5).map(j => fotoHTML(j, 'av mini')).join('')}${n > 5 ? `<span class="av mini pilha-mais">+${n - 5}</span>` : ''}</span>`;
+    }
+
     function resultadoHTML(usadas) {
       const f = form;
       const semEquipas = '<p class="vazio">Forma primeiro as equipas acima.</p>';
@@ -426,7 +431,7 @@ export async function montar(raiz, be) {
         if (!usadas.length) return semEquipas;
         return `<p class="dica">Toca na equipa que ganhou.</p><div class="equipas-res">${usadas.map(c => `
           <button class="eq ${f.vencedor === c.id ? 'sel' : ''}" data-v="${c.id}" style="--c:${c.cor};--t:${c.texto}">
-            <span class="eq-nome">${c.nome}</span><span class="eq-n">${membros(c.id).length} jogadores</span>
+            <span class="eq-nome">${c.nome}</span><span class="eq-n">${membros(c.id).length} jogadores</span>${pilha(c.id)}
           </button>`).join('')}</div>`;
       }
       if (f.modo === 'empate') {
@@ -434,7 +439,7 @@ export async function montar(raiz, be) {
         return `<p class="dica">Normalmente um empate não dá pontos: nesse caso não registes nada. Se der, marca as equipas empatadas.</p>
           <div class="equipas-res">${usadas.map(c => `
             <button class="eq ${f.empate.has(c.id) ? 'sel' : ''}" data-e="${c.id}" style="--c:${c.cor};--t:${c.texto}">
-              <span class="eq-nome">${c.nome}</span><span class="eq-n">${membros(c.id).length} jogadores</span>
+              <span class="eq-nome">${c.nome}</span><span class="eq-n">${membros(c.id).length} jogadores</span>${pilha(c.id)}
             </button>`).join('')}</div>
           <div class="linha-pts"><span>Pontos por jogador no empate</span>${stepperHTML('empate', f.pontosEmpate)}</div>`;
       }
@@ -498,7 +503,9 @@ export async function montar(raiz, be) {
       // Mantém equipas e pontos; limpa o resultado e o nome.
       Object.assign(form, { nome: '', vencedor: null, empate: new Set(), lugares: {}, individuais: new Set() });
       desenhar();
-      toast('Registado ✓', 'ok');
+      const b = $('registar');
+      b.classList.add('feito'); b.querySelector('.lbl-b').removeAttribute('aria-hidden');
+      setTimeout(() => { const bb = $('registar'); bb?.classList.remove('feito'); bb?.querySelector('.lbl-b')?.setAttribute('aria-hidden', 'true'); }, 1600);
     }
 
     function mostrarDesfazer(id, txt) {

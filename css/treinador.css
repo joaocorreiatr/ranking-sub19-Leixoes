@@ -236,3 +236,28 @@ code { font-size: 0.92em; background: rgb(0 0 0 / 0.06); padding: 1px 5px; borde
   .btn.prim:not(:disabled):hover { background: #c8081a; }
   .jog:not(.com-cor):hover, .pl:hover, .eq:not(.sel):hover { background: #fafafb; }
 }
+
+/* Fotos empilhadas da equipa */
+.eq { position: relative; padding-bottom: 46px; }
+.pilha { position: absolute; left: 18px; bottom: 12px; display: flex; }
+.pilha .av { width: 28px; height: 28px; border-radius: 50%; font-size: 10px; letter-spacing: -0.02em; box-shadow: 0 0 0 2px var(--sup); outline: 0; }
+.pilha .av + .av { margin-left: -8px; }
+.eq.sel .pilha .av { box-shadow: 0 0 0 2px var(--c); }
+.pilha-mais { display: grid; place-items: center; background: #2a2a30; color: #fff; font-weight: 700; }
+
+/* Botão Registar → "✓ Registado" (cross-fade: escala 0.25→1, opacidade, desfoque 4px) */
+.btn.troca { display: inline-grid; place-items: center; }
+.btn.troca .lbl { grid-area: 1 / 1; transition-property: opacity, scale, filter; transition-duration: 300ms; transition-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+.btn.troca .lbl-b { opacity: 0; scale: 0.25; filter: blur(4px); }
+.btn.troca.feito .lbl-a { opacity: 0; scale: 0.25; filter: blur(4px); }
+.btn.troca.feito .lbl-b { opacity: 1; scale: 1; filter: blur(0); }
+.btn.troca.feito, .btn.troca.feito:disabled { opacity: 1; background: #15803d; }
+.btn.prim.troca { transition-property: scale, background-color, opacity; }
+@media (prefers-reduced-motion: reduce) {
+  .btn.troca .lbl { transition-property: opacity; }
+  .btn.troca .lbl-b, .btn.troca.feito .lbl-a { scale: 1; filter: none; }
+}
+
+/* Aba ativa com pastilha */
+.abas button .ic { padding: 3px 14px; box-sizing: content-box; border-radius: 999px; transition-property: background-color; transition-duration: 150ms; transition-timing-function: ease-out; }
+.abas button.ativa .ic { background: rgb(225 10 30 / 0.1); }

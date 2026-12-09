@@ -16,6 +16,7 @@ const RECENTE_MS = 10 * 60e3;     // registos mais antigos não são celebrados
 
 const SETA_CIMA = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.5 10.5 9h-9z" fill="currentColor"/></svg>';
 const SETA_BAIXO = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 9.5 1.5 3h9z" fill="currentColor"/></svg>';
+const COROA = '<svg viewBox="0 0 40 28" aria-hidden="true"><path d="M3 9l9 7 8-13 8 13 9-7-4 17H7z" fill="currentColor"/></svg>';
 const ICON_ECRA = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 
 export async function montar(raiz, be) {
@@ -91,24 +92,24 @@ export async function montar(raiz, be) {
 
   // ---------- Layouts (posições absolutas no palco) ----------
   function calcA(lista) {
-    const slots = [];
-    const podW = 420, gap = 12;
-    const p1 = { x: AREA.x, y: AREA.y, w: podW, h: 396 };
-    const pW = (podW - gap) / 2, pY = p1.y + p1.h + gap, pH = AREA.y + AREA.h - pY;
-    lista.forEach((x, i) => {
-      if (i === 0) slots.push({ ...p1, id: x.id, kind: 'p1', x2: x });
-      else if (i < 3) slots.push({ x: AREA.x + (i - 1) * (pW + gap), y: pY, w: pW, h: pH, id: x.id, kind: 'p2', x2: x, medalha: i + 1 });
+    const slots = [], max = lista[0]?.total || 0;
+    // Pódio clássico: 2.º | 1.º | 3.º — o 1.º mais alto.
+    const podW = 444, colGap = 10, colW = (podW - 2 * colGap) / 3, fundo = AREA.y + AREA.h;
+    const coluna = [1, 0, 2], topo = [0, 116, 176];
+    lista.slice(0, 3).forEach((x, i) => {
+      const y = AREA.y + topo[i];
+      slots.push({ x: AREA.x + coluna[i] * (colW + colGap), y, w: colW, h: fundo - y, id: x.id, kind: `p${i + 1}`, x2: x, max });
     });
     const resto = lista.slice(3);
     if (resto.length) {
-      const lx = AREA.x + podW + 20, lw = AREA.x + AREA.w - lx, colGap = 16, rowGap = 8;
+      const lx = AREA.x + podW + 24, lw = AREA.x + AREA.w - lx, cGap = 14, rowGap = 8;
       const cols = resto.length > 8 ? 2 : 1;
-      const colW = (lw - (cols - 1) * colGap) / cols;
+      const colWl = (lw - (cols - 1) * cGap) / cols;
       const linhas = Math.ceil(resto.length / cols);
       const rowH = Math.min(68, (AREA.h - (linhas - 1) * rowGap) / linhas);
       resto.forEach((x, i) => {
         const c = Math.floor(i / linhas), r = i % linhas;
-        slots.push({ x: lx + c * (colW + colGap), y: AREA.y + r * (rowH + rowGap), w: colW, h: rowH, id: x.id, kind: 'lin', x2: x });
+        slots.push({ x: lx + c * (colWl + cGap), y: AREA.y + r * (rowH + rowGap), w: colWl, h: rowH, id: x.id, kind: 'lin', x2: x, max });
       });
     }
     return slots;
@@ -121,7 +122,7 @@ export async function montar(raiz, be) {
     const ch = Math.min(150, (AREA.h - (linhas - 1) * gap) / linhas);
     return lista.map((x, i) => ({
       x: AREA.x + (i % cols) * (cw + gap), y: AREA.y + Math.floor(i / cols) * (ch + gap), w: cw, h: ch,
-      id: x.id, kind: 'cart', x2: x,
+      id: x.id, kind: 'cart', x2: x, max: lista[0]?.total || 0,
     }));
   }
 
@@ -136,16 +137,23 @@ export async function montar(raiz, be) {
     return '';
   }
 
+  const ehPodio = k => k === 'p1' || k === 'p2' || k === 'p3';
   function criarItem(kind) {
     const el = document.createElement('div');
-    el.className = `item ${kind}`;
-    el.innerHTML = `
+    el.className = `item ${kind}${ehPodio(kind) ? ' pod' : ''}`;
+    el.innerHTML = ehPodio(kind) ? `
+      ${kind === 'p1' ? `<span class="halo"></span><span class="coroa">${COROA}</span>` : ''}
+      <span class="foto-w"><span class="foto-c"></span>${kind === 'p1' ? '<i class="reflexo"></i>' : ''}</span>
+      <span class="info"><span class="nome"></span><span class="hoje"></span></span>
+      <span class="degrau"><span class="flash"></span><span class="pos"></span><span class="total"><b>0</b><small>pts</small></span><span class="seta-c"></span></span>`
+      : `
       <span class="flash"></span>
       <span class="pos"></span>
       <span class="seta-c"></span>
       <span class="foto-c"></span>
       <span class="info"><span class="nome"></span><span class="hoje"></span></span>
-      <span class="total"><b>0</b><small>pts</small></span>`;
+      <span class="total"><b>0</b><small>pts</small></span>
+      <span class="barra-pts"><i></i></span>`;
     el._v = { total: 0 };
     return el;
   }
@@ -158,7 +166,9 @@ export async function montar(raiz, be) {
     if (v.foto !== (x.foto || '') || v.nome !== x.nome) {
       el.querySelector('.foto-c').innerHTML = fotoHTML(x); v.foto = x.foto || '';
     }
-    if (v.nome !== x.nome) { el.querySelector('.nome').textContent = s.kind === 'p1' ? x.nome : nomeCurto(x.nome); v.nome = x.nome; }
+    if (v.nome !== x.nome) { el.querySelector('.nome').textContent = nomeCurto(x.nome); v.nome = x.nome; }
+    const bi = el.querySelector('.barra-pts i');
+    if (bi) bi.style.transform = `scaleX(${s.max > 0 ? Math.max(0.015, x.total / s.max) : 0})`;
     if (v.hoje !== x.hoje) {
       const h = el.querySelector('.hoje');
       h.textContent = x.hoje ? `+${x.hoje} hoje` : '';
@@ -275,6 +285,7 @@ export async function montar(raiz, be) {
     el.innerHTML = `
       <div class="cel-fundo"></div>
       <div class="cel-faixa ${unico ? '' : 'multi'}" style="--c:${unico ? cor.cor : '#16161a'};--t:${unico ? cor.texto : '#fff'}">
+        <div class="cel-bg2"></div>
         <div class="cel-bg"></div>
         <div class="cel-conteudo">
           <p class="cel-ex cel-a">${esc(r.nome || 'Exercício')}</p>
@@ -296,37 +307,50 @@ export async function montar(raiz, be) {
     const anim = (n, kf, o) => n.animate(kf, { fill: 'both', easing: EASE_OUT, ...o });
     const entra = reduz ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }];
     anim(el.querySelector('.cel-fundo'), [{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
-    anim(el.querySelector('.cel-bg'), reduz ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'scaleY(0.3)' }, { opacity: 1, transform: 'none' }], { duration: 380 });
+    const SK = 'skewX(-12deg)';
+    const cortina = (n, d) => anim(n, reduz ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: `translateX(-118%) ${SK}` }, { transform: `translateX(0) ${SK}` }], { duration: 460, delay: d });
+    cortina(el.querySelector('.cel-bg2'), 0);
+    cortina(el.querySelector('.cel-bg'), 70);
     el.querySelectorAll('.cel-a').forEach((n, i) => anim(n, entra, { duration: 300, delay: 140 + i * 100 }));
     el.querySelectorAll('.cel-pts').forEach((n, i) => anim(n, reduz ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 260 + i * 100 }));
     el.querySelectorAll('.cel-f').forEach((n, i) => anim(n, entra, { duration: 300, delay: 360 + i * 40 }));
 
-    await sleep(380 + segurar);
-    const sai = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, easing: EASE_OUT, fill: 'both' });
-    if (!reduz) el.querySelector('.cel-conteudo').animate([{ transform: 'none' }, { transform: 'translateY(-12px)' }], { duration: 250, easing: EASE_OUT, fill: 'both' });
-    sai.finished.then(() => el.remove());
-    await sleep(120);
+    await sleep(420 + segurar);
+    // Sai pelo lado oposto: a cortina "passa" e revela a tabela.
+    const conteudo = el.querySelector('.cel-conteudo');
+    conteudo.animate(reduz ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(32px)' }], { duration: 180, easing: EASE_OUT, fill: 'both' });
+    const fora = [{ transform: `translateX(0) ${SK}` }, { transform: `translateX(118%) ${SK}` }];
+    if (!reduz) {
+      el.querySelector('.cel-bg').animate(fora, { duration: 380, delay: 80, easing: EASE_IN_OUT, fill: 'both' });
+      el.querySelector('.cel-bg2').animate(fora, { duration: 380, delay: 140, easing: EASE_IN_OUT, fill: 'both' });
+    }
+    const sai = el.querySelector('.cel-fundo').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: 160, easing: EASE_OUT, fill: 'both' });
+    const tudo = el.animate([{ opacity: 1 }, { opacity: reduz ? 0 : 1 }], { duration: 520, fill: 'both' });
+    Promise.all([sai.finished, tudo.finished]).then(() => el.remove());
+    await sleep(260);
   }
 
   async function novoLider(id) {
     const L = layouts[ativo], el = itemDe(L, id); if (!el) return;
     somLider();
     const reduz = reduzMovimento();
-    const brilho = document.createElement('span'); brilho.className = 'brilho';
+    const halo = el.querySelector('.halo');
+    const brilho = halo || Object.assign(document.createElement('span'), { className: 'brilho' });
     const selo = document.createElement('span'); selo.className = 'selo'; selo.textContent = 'Novo líder';
-    el.append(brilho, selo);
+    if (!halo) el.append(brilho);
+    el.append(selo);
     brilho.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0.5 }], { duration: 1600, easing: EASE_OUT, fill: 'forwards' });
     selo.animate(reduz ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translate(-50%, 8px) scale(0.95)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 300, easing: EASE_OUT, fill: 'both' });
     if (!reduz) confetes(el._pos);
     await sleep(2600);
     const a = brilho.animate([{ opacity: 0.5 }, { opacity: 0 }], { duration: 400, fill: 'forwards' });
     selo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
-    await a.finished; brilho.remove(); selo.remove();
+    await a.finished; if (!halo) brilho.remove(); selo.remove();
   }
 
   function confetes(p) {
     const cores = ['#f5c542', '#ffffff', '#e10a1e', '#ffe9a8'];
-    const cx = p.x + p.w / 2, cy = p.y + Math.min(120, p.h / 3);
+    const cx = p.x + p.w / 2, cy = p.y + Math.min(110, p.h / 3);
     for (let i = 0; i < 36; i++) {
       const c = document.createElement('i');
       c.className = 'confete';
@@ -460,15 +484,34 @@ export async function montar(raiz, be) {
   async function trocar() {
     const de = layouts[ativo], para = ativo === 'A' ? 'B' : 'A';
     ativo = para;
-    const L = layouts[para];
+    const L = layouts[para], reduz = reduzMovimento();
     palco.classList.add('sem-anim');
     render(para, ranking, { animar: false });
-    L.el.style.visibility = 'visible';
-    palco.offsetWidth; palco.classList.remove('sem-anim');
-    de.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: EASE_OUT, fill: 'forwards' })
+    de.el.getAnimations().forEach(a => a.cancel());
+    de.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: EASE_OUT, fill: 'forwards' })
       .finished.then(() => { if (layouts[ativo] !== de) de.el.style.visibility = 'hidden'; });
-    L.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, delay: 150, easing: EASE_OUT, fill: 'both' });
-    L.el.style.opacity = '1'; de.el.style.opacity = '0';
+    de.el.style.opacity = '0';
+    L.el.getAnimations().forEach(a => a.cancel());
+    L.el.style.opacity = '1'; L.el.style.visibility = 'visible';
+    // Entrada em cascata pela ordem do ranking (28 ms entre cartões).
+    const ordem = new Map(ranking.map((x, i) => [x.id, i]));
+    [...L.itens.values()].sort((a, b) => ordem.get(a.dataset.id) - ordem.get(b.dataset.id)).forEach((el, i) => {
+      const p = el._pos, base = `translate(${p.x}px, ${p.y}px)`;
+      el.animate(reduz
+        ? [{ opacity: 0 }, { opacity: 1 }]
+        : [{ opacity: 0, transform: `translate(${p.x}px, ${p.y + 16}px)` }, { opacity: 1, transform: base }],
+        { duration: 420, delay: 140 + i * 28, easing: EASE_OUT, fill: 'backwards' });
+    });
+    requestAnimationFrame(() => requestAnimationFrame(() => palco.classList.remove('sem-anim')));
+  }
+
+  // Reflexo de luz no líder, de vez em quando (só no pódio e sem nada a acontecer).
+  let ultimoReflexo = Date.now();
+  function reflexo() {
+    ultimoReflexo = Date.now();
+    if (reduzMovimento() || ativo !== 'A') return;
+    const r = layouts.A.el.querySelector('.p1 .reflexo');
+    r?.animate([{ transform: 'translateX(-160%) skewX(-20deg)' }, { transform: 'translateX(260%) skewX(-20deg)' }], { duration: 1100, easing: EASE_IN_OUT });
   }
 
   temporizadores.push(setInterval(() => {
@@ -480,6 +523,7 @@ export async function montar(raiz, be) {
       dia = d; mes = monthKey();
       if (mudouMes) sincronizar(false); else enfileirar({ k: 'sync', animar: false });
     }
+    if (!ocupado && ativo === 'A' && Date.now() - ultimoReflexo > 9000 && Date.now() - ultimoMarco > 4000) reflexo();
     if (!ocupado && Date.now() - ultimoMarco >= TROCA_MS) {
       ultimoMarco = Date.now(); trocar(); iniciarProgresso();
     }
