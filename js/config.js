@@ -3,4 +3,5 @@
 export const CONFIG = {
   supabaseUrl: '',        // ex.: 'https://abcdefgh.supabase.co'
   supabaseAnonKey: '',    // a chave "anon public" (é pública por natureza; a escrita está protegida por PIN)
+  emblema: '',            // opcional: ex.: 'assets/emblema.png' (emblema do clube no canto do ecrã)
 };

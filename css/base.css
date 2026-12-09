@@ -1,59 +1,120 @@
-/* ===== Tokens ===== */
-:root {
-  --red: #e10a1e;
-  --red-escuro: #a3000f;
-  --ouro: #f5c542;
-  --prata: #cfd6de;
-  --bronze: #d38a4f;
-  --sobe: #34d399;
-  --desce: #f87171;
+/* ===== Fontes (incluídas na app: funcionam sem internet) ===== */
+@font-face { font-family: "Inter"; src: url("../fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Inter Tight"; src: url("../fonts/inter-tight.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("../fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
 
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-
-  /* Bahnschrift vem com o Windows 10: condensada, ótima para marcadores. */
-  --f-cond: "Bahnschrift", "Barlow Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
-  --f-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+/* ===== Tokens — estilo Scrolltide, com o vermelho Leixões como único destaque =====
+   Ficam no root da app (.ux) via :where(), nunca em :root. */
+:where(.ux) {
+  --ux-bg: #0b0d10;
+  --ux-surface: #12151a;
+  --ux-surface-2: #181c22;
+  --ux-raise: #1e232a;
+  --ux-ink: #eef1f5;
+  --ux-ink-2: #b7bec8;
+  --ux-ink-3: #8b939e;
+  --ux-line: rgb(255 255 255 / 0.08);
+  --ux-line-2: rgb(255 255 255 / 0.14);
+  --ux-accent: #ff4757;
+  --ux-on-accent: #0b0d10;
+  --ux-positive: #3ccf8e;
+  --ux-negative: #ff8f6b;
+  --ux-warning: #f5b544;
+  --ux-s4: #5b6472;
+  --ux-s5: #3a414c;
+  --ux-font: Inter, system-ui, sans-serif;
+  --ux-font-display: "Inter Tight", Inter, system-ui, sans-serif;
+  --ux-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --ux-radius: 10px;
+  --ux-radius-lg: 16px;
+  --ux-gap: 12px;
+  --ux-pad: 18px;
+  --ux-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --ux-ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ux-ease-state: cubic-bezier(0.4, 0, 0.2, 1);
+}
+:where(.ux[data-theme="light"]) {
+  --ux-bg: #f4f2ee;
+  --ux-surface: #ffffff;
+  --ux-surface-2: #f8f7f4;
+  --ux-raise: #efede8;
+  --ux-ink: #14171c;
+  --ux-ink-2: #4a515b;
+  --ux-ink-3: #5f666f;
+  --ux-line: rgb(20 23 28 / 0.08);
+  --ux-line-2: rgb(20 23 28 / 0.16);
+  --ux-accent: #c8102e;
+  --ux-on-accent: #ffffff;
+  --ux-positive: #0a7049;
+  --ux-negative: #b4441f;
+  --ux-warning: #87570a;
+  --ux-s4: #a3a9b3;
+  --ux-s5: #d4d7dc;
 }
 
-*, *::before, *::after { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
-body {
-  font-family: var(--f-ui);
+html, body { margin: 0; min-height: 100%; }
+body { background: #0b0d10; }
+.ux {
+  min-height: 100vh;
+  background: var(--ux-bg);
+  color: var(--ux-ink);
+  font-family: var(--ux-font);
+  font-size: 13px;
+  line-height: 1.45;
+  letter-spacing: -0.005em;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
-  text-rendering: optimizeLegibility;
 }
-button, input, select, textarea { font: inherit; color: inherit; }
-img { display: block; }
+.ux, .ux *, .ux *::before, .ux *::after { box-sizing: border-box; }
+:where(.ux) :where(h1, h2, h3, p, ul, ol, li, dl, dd, figure, table, th, td) { margin: 0; padding: 0; font: inherit; color: inherit; }
+:where(.ux) :where(ul, ol) { list-style: none; }
+:where(.ux) :where(button, input, select, textarea) { margin: 0; font: inherit; color: inherit; }
+:where(.ux) img { display: block; }
 [hidden] { display: none !important; }
 
-.a-carregar {
-  min-height: 100vh; display: grid; place-content: center; gap: 16px; text-align: center;
-  font: 600 18px var(--f-ui); color: #888; background: #0b0b0d;
+/* ===== Primitivas ===== */
+.ux-card { border: 1px solid var(--ux-line); border-radius: var(--ux-radius-lg); background: var(--ux-surface); padding: var(--ux-pad); min-width: 0; }
+.ux-label { font: 500 11px/1.2 var(--ux-font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ux-ink-3); }
+.ux-num { font-family: var(--ux-font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.ux-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px;
+  font: 500 11px/1.5 var(--ux-font); font-variant-numeric: tabular-nums;
+  background: var(--ux-raise); color: var(--ux-ink-2); white-space: nowrap;
 }
-.a-carregar.erro { color: #fca5a5; padding: 24px; }
-.a-carregar button { margin-top: 12px; padding: 10px 18px; border-radius: 10px; border: 0; background: var(--red); color: #fff; font-weight: 700; }
+.ux-chip[data-tone="positive"] { color: var(--ux-positive); background: color-mix(in srgb, var(--ux-positive) 14%, transparent); }
+.ux-chip[data-tone="negative"] { color: var(--ux-negative); background: color-mix(in srgb, var(--ux-negative) 14%, transparent); }
+.ux-chip[data-tone="warning"] { color: var(--ux-warning); background: color-mix(in srgb, var(--ux-warning) 14%, transparent); }
+.ux-chip[data-tone="accent"] { color: var(--ux-on-accent); background: var(--ux-accent); }
+.ux-chip svg { width: 9px; height: 9px; }
+.ux-sample { font-family: var(--ux-font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
 
-/* ===== Página inicial (escolha do modo) ===== */
-.pagina-inicio { background: #0b0b0d; color: #fff; }
-.inicio {
-  min-height: 100vh; max-width: 440px; margin: 0 auto; padding: 48px 20px;
-  display: flex; flex-direction: column; justify-content: center; gap: 14px;
+.ux-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 0 16px; border: 1px solid var(--ux-line-2); border-radius: var(--ux-radius);
+  background: var(--ux-surface-2); color: var(--ux-ink); font: 500 14px/1 var(--ux-font);
+  text-decoration: none; cursor: pointer;
+  transition: background-color 100ms var(--ux-ease-state), opacity 100ms var(--ux-ease-state);
 }
-.inicio-marca { text-align: center; margin-bottom: 18px; }
-.inicio-marca img { margin: 0 auto 14px; }
-.inicio-marca h1 { margin: 0; font: 700 34px/1.1 var(--f-cond); font-stretch: 75%; text-transform: uppercase; letter-spacing: 0.02em; }
-.inicio-marca p { margin: 6px 0 0; color: rgb(255 255 255 / 0.6); }
-.inicio-opcao {
-  display: block; padding: 18px 20px; border-radius: 16px; text-decoration: none; color: inherit;
-  background: #17171b;
-  border: 1px solid transparent;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 8px 24px rgb(0 0 0 / 0.35);
-  transition-property: scale, background-color; transition-duration: 150ms; transition-timing-function: ease-out;
+.ux-button[data-variant="primary"] { border-color: transparent; background: var(--ux-accent); color: var(--ux-on-accent); }
+.ux-button:disabled { opacity: 0.45; cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  .ux-button:not(:disabled):hover { background: var(--ux-raise); }
+  .ux-button[data-variant="primary"]:not(:disabled):hover { background: color-mix(in srgb, var(--ux-accent) 86%, var(--ux-ink)); }
 }
-.inicio-opcao:active { scale: 0.96; }
-@media (hover: hover) and (pointer: fine) { .inicio-opcao:hover { background: #1f1f25; } }
-.inicio-opcao strong { display: block; font-size: 19px; margin-bottom: 4px; }
-.inicio-opcao span { color: rgb(255 255 255 / 0.62); font-size: 15px; }
-.inicio-nota { text-align: center; color: rgb(255 255 255 / 0.45); font-size: 13px; margin-top: 8px; }
+.ux :focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 2px; border-radius: 6px; }
+
+/* ===== Carregar / erro ===== */
+.a-carregar { min-height: 100vh; display: grid; place-content: center; gap: 12px; text-align: center; color: #8b939e; background: #0b0d10; font: 500 11px/1.2 "JetBrains Mono", ui-monospace, monospace; letter-spacing: 0.14em; text-transform: uppercase; }
+.a-carregar.erro { color: #ff8f6b; padding: 24px; text-transform: none; letter-spacing: 0; font: 500 14px/1.5 Inter, system-ui, sans-serif; }
+.a-carregar button { margin-top: 12px; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 0; background: #ff4757; color: #0b0d10; font-weight: 600; }
+
+/* ===== Página inicial ===== */
+.inicio { max-width: 420px; margin: 0 auto; padding: 48px 20px; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.inicio-marca { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.inicio-marca img { width: 40px; height: 40px; border-radius: 10px; }
+.inicio-marca h1 { font: 600 20px/1.2 var(--ux-font); letter-spacing: -0.01em; }
+.inicio-opcao { display: grid; gap: 4px; padding: 16px 18px; text-decoration: none; color: inherit; transition: background-color 100ms var(--ux-ease-state); }
+.inicio-opcao strong { font: 600 15px/1.3 var(--ux-font); }
+.inicio-opcao span { color: var(--ux-ink-3); }
+@media (hover: hover) and (pointer: fine) { .inicio-opcao:hover { background: var(--ux-surface-2); } }
+.inicio-nota { margin-top: 10px; text-align: center; }

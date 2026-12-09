@@ -33,6 +33,7 @@ const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
 
 export async function montar(raiz, be) {
   document.body.className = 'pagina-treinador';
+  raiz.className = 'ux'; raiz.dataset.theme = 'light';
   let destruido = false;
   const limpeza = [];
 
@@ -182,7 +183,7 @@ export async function montar(raiz, be) {
       const fundo = document.createElement('div');
       fundo.className = 'folha-fundo';
       fundo.innerHTML = `<div class="folha" role="dialog" aria-modal="true"><button class="folha-x" aria-label="Fechar">${icon('fechar', 20)}</button>${html}</div>`;
-      document.body.append(fundo);
+      raiz.append(fundo); // dentro de .ux, para herdar os tokens
       const f = fundo.querySelector('.folha');
       const reduz = reduzMovimento();
       fundo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: EASE_OUT });

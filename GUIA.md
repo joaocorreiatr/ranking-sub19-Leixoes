@@ -122,7 +122,7 @@ Para sair do modo quiosque: `Alt + F4`.
 - **Sem rede no Surface?** Aparece "Sem ligação". Quando a rede volta, a tabela atualiza-se sozinha.
 
 ## Emblema do clube (opcional)
-Guarda o emblema como `assets/emblema.png` (fundo transparente, ~256×256) e carrega-o no GitHub. Aparece no canto do ecrã. Sem ele, é usado um ícone genérico.
+Guarda o emblema como `assets/emblema.png` (fundo transparente, ~256×256), carrega-o no GitHub e em `js/config.js` escreve `emblema: 'assets/emblema.png'`. Aparece no canto do ecrã. Sem ele, é usado um ícone genérico.
 
 ## Problemas comuns
 | Sintoma | Solução |

@@ -68,3 +68,8 @@ export const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
 export const EASE_IN_OUT = 'cubic-bezier(0.77, 0, 0.175, 1)';
 
 export function pts(n) { return `${n > 0 ? '+' : ''}${n}`; }
+
+/** Curvas da casa (Scrolltide): chegada, pequeno "pop", mudança de estado. */
+export const UX_EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
+export const UX_POP = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
+export const UX_STATE = 'cubic-bezier(0.4, 0, 0.2, 1)';

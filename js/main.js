@@ -5,23 +5,22 @@ const app = document.getElementById('app');
 const MODO_KEY = 'rk-modo';
 
 function escolher() {
-  document.body.className = 'pagina-inicio';
+  app.className = 'ux'; app.removeAttribute('data-theme');
   app.innerHTML = `
     <main class="inicio">
       <div class="inicio-marca">
-        <img src="icons/icon.svg" alt="" width="72" height="72">
-        <h1>Ranking Sub-19</h1>
-        <p>Leixões Sport Club</p>
+        <img src="icons/icon.svg" alt="">
+        <div><h1>Ranking Sub-19</h1><p class="ux-label">Leixões Sport Club</p></div>
       </div>
-      <a class="inicio-opcao" href="#/ecra" data-modo="ecra">
+      <a class="inicio-opcao ux-card" href="#/ecra" data-modo="ecra">
         <strong>Ecrã de exposição</strong>
-        <span>Para o Surface: mostra a tabela em ecrã inteiro.</span>
+        <span>Para o Surface: a tabela em ecrã inteiro.</span>
       </a>
-      <a class="inicio-opcao" href="#/treinador" data-modo="treinador">
+      <a class="inicio-opcao ux-card" href="#/treinador" data-modo="treinador">
         <strong>Treinador</strong>
         <span>Para o telemóvel: registar os exercícios ganhos.</span>
       </a>
-      <p class="inicio-nota">Este aparelho vai lembrar-se da escolha.</p>
+      <p class="inicio-nota ux-label">Este aparelho lembra-se da escolha</p>
     </main>`;
   app.querySelectorAll('[data-modo]').forEach(a => a.addEventListener('click', () => localStorage.setItem(MODO_KEY, a.dataset.modo)));
 }
@@ -37,7 +36,7 @@ async function rota() {
   atual = null;
   if (h === 'ecra' || h === 'treinador') {
     localStorage.setItem(MODO_KEY, h);
-    app.innerHTML = '<div class="a-carregar">A carregar…</div>';
+    app.className = ''; app.innerHTML = '<div class="a-carregar">A carregar…</div>';
     try {
       const be = await backend();
       const mod = h === 'ecra' ? await import('./ecra.js') : await import('./treinador.js');

@@ -1,2 +1,2 @@
-Coloca aqui o emblema do clube como "emblema.png" (fundo transparente, ~256x256).
-Sem ele, o ecrã usa um ícone genérico.
+Coloca aqui o emblema do clube como "emblema.png" (fundo transparente, ~256x256)
+e ativa-o em js/config.js:  emblema: 'assets/emblema.png'
