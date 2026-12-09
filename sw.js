@@ -1,13 +1,13 @@
 // Service worker: permite reabrir a app sem rede (os dados vêm sempre da nuvem quando há ligação).
 // Estratégia "rede primeiro": as atualizações publicadas aparecem logo; sem rede usa a cópia guardada.
-const CACHE = 'rk-v3';
+const CACHE = 'rk-v4';
 const BASE = [
   './', './index.html', './manifest.webmanifest',
   './css/base.css', './css/ecra.css', './css/treinador.css',
-  './js/main.js', './js/config.js', './js/util.js', './js/cores.js', './js/ranking.js', './js/som.js', './js/foto.js',
+  './js/main.js', './js/config.js', './js/util.js', './js/cores.js', './js/ranking.js', './js/som.js', './js/foto.js', './js/plano.js',
   './js/ecra.js', './js/treinador.js', './js/backend/index.js', './js/backend/local.js', './js/backend/supabase.js',
   './vendor/supabase.js', './icons/icon.svg', './icons/icon-192.png',
-  './fonts/inter.woff2', './fonts/inter-tight.woff2', './fonts/jetbrains-mono.woff2',
+  './fonts/archivo.woff2',
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => self.skipWaiting()));

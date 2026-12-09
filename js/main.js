@@ -5,22 +5,22 @@ const app = document.getElementById('app');
 const MODO_KEY = 'rk-modo';
 
 function escolher() {
-  app.className = 'ux'; app.removeAttribute('data-theme');
+  app.className = 'rk';
   app.innerHTML = `
     <main class="inicio">
-      <div class="inicio-marca">
-        <img src="icons/icon.svg" alt="">
-        <div><h1>Ranking Sub-19</h1><p class="ux-label">Leixões Sport Club</p></div>
+      <header class="inicio-faixa">
+        <h1>Ranking Sub-19</h1>
+        <p>Leixões Sport Club</p>
+      </header>
+      <div class="inicio-corpo">
+        <a class="inicio-opcao" href="#/ecra" data-modo="ecra">
+          <strong>Ecrã de exposição</strong><span>Para o Surface: os três ecrãs em rotação.</span><i aria-hidden="true">→</i>
+        </a>
+        <a class="inicio-opcao" href="#/treinador" data-modo="treinador">
+          <strong>Treinador</strong><span>Para o telemóvel: exercícios, equipas e resultados.</span><i aria-hidden="true">→</i>
+        </a>
+        <p class="inicio-nota etq">Este aparelho lembra-se da escolha</p>
       </div>
-      <a class="inicio-opcao ux-card" href="#/ecra" data-modo="ecra">
-        <strong>Ecrã de exposição</strong>
-        <span>Para o Surface: a tabela em ecrã inteiro.</span>
-      </a>
-      <a class="inicio-opcao ux-card" href="#/treinador" data-modo="treinador">
-        <strong>Treinador</strong>
-        <span>Para o telemóvel: registar os exercícios ganhos.</span>
-      </a>
-      <p class="inicio-nota ux-label">Este aparelho lembra-se da escolha</p>
     </main>`;
   app.querySelectorAll('[data-modo]').forEach(a => a.addEventListener('click', () => localStorage.setItem(MODO_KEY, a.dataset.modo)));
 }

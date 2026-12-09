@@ -1,8 +1,8 @@
 # Ranking Sub-19 · Leixões SC
 
 Ranking mensal de pontos da equipa Sub-19, com:
-- **Ecrã de exposição** (Surface 3): tabela em ecrã inteiro, celebrações animadas e alternância entre dois layouts.
-- **Modo treinador** (telemóvel): equipas por cores de colete, registo dos exercícios ganhos em tempo real.
+- **Ecrã de exposição** (Surface 3): três ecrãs em rotação, 10 s cada — 1) equipa que ganhou o último exercício + treino de hoje, 2) grelha, 3) top 3 + resto.
+- **Modo treinador** (telemóvel): plano do treino com exercícios, cada um com as suas equipas (por cores de colete), e registo do vencedor em tempo real.
 
 👉 **Instalação passo a passo: [GUIA.md](GUIA.md)**
 
@@ -23,9 +23,9 @@ Ranking mensal de pontos da equipa Sub-19, com:
 
 ## Notas técnicas
 - **Desempenho no Surface 3 (Atom x7):** as animações usam só `transform` e `opacity`. O palco tem um tamanho fixo de 1280×853 e é escalado para caber no ecrã.
-- **Animações:** a reordenação usa transições CSS (retomam a meio, se chegarem dois registos seguidos). A celebração, os confetes e a contagem dos pontos usam WAAPI.
-  - Curvas: `cubic-bezier(0.23, 1, 0.32, 1)` para entradas e `cubic-bezier(0.77, 0, 0.175, 1)` para movimento.
-  - Com `prefers-reduced-motion` ficam só as transições de opacidade.
-- **Fila:** registos seguidos são mostrados um a um. Com fila acumulada, a celebração fica mais curta.
+- **Ecrãs:** cada ecrã é desenhado de novo quando aparece, com entrada em cascata (opacidade + 10 px, 22 ms entre elementos). Os pontos contam a partir do último valor mostrado nesse ecrã. Com `prefers-reduced-motion` fica só a opacidade.
+- **Fila:** um resultado novo salta para o ecrã 1; resultados seguidos ficam 5 s cada.
+- **Plano do treino:** guardado em `estado['treino']` (Supabase), com cópia local no telemóvel para funcionar sem rede. Ver `js/plano.js`.
+- **Fonte:** Archivo (largura variável 62–125 %), incluída em `fonts/` (licença OFL).
 - **Robustez:** os registos têm um id gerado no telemóvel (reenviar não duplica). Há uma fila de envio offline no telemóvel e uma sincronização completa a cada 90 s no ecrã, para o caso de o tempo real falhar sem dar sinal.
 - **Fuso:** dias e meses são calculados em `Europe/Lisbon`.

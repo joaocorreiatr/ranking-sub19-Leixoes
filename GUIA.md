@@ -25,7 +25,7 @@ Antes de criar contas, podes ver a app a funcionar em **modo demonstração**. N
 
 1. Vai a **github.com** → *Sign up* e cria a conta.
 2. Carrega no **+** (canto superior direito) → *New repository*.
-   - Nome: `ranking-sub19`
+   - Nome: `ranking-sub19-Leixoes` (já criado)
    - Escolhe **Public**. O GitHub Pages gratuito exige repositório público. Não fica lá nenhum dado de jogadores: os dados vivem no Supabase.
    - Carrega em *Create repository*.
 3. Na página do repositório, carrega em *uploading an existing file*.
@@ -37,7 +37,7 @@ Antes de criar contas, podes ver a app a funcionar em **modo demonstração**. N
 1. No repositório: **Settings** → **Pages**.
 2. Em *Branch* escolhe `main` e a pasta `/ (root)` → **Save**.
 3. Espera 1–2 minutos. Aparece o endereço, algo como:
-   `https://NOME-DA-CONTA.github.io/ranking-sub19/`
+   `https://joaocorreiatr.github.io/ranking-sub19-Leixoes/`
 
 Guarda este endereço: é o mesmo para o Surface e para o telemóvel.
 
@@ -98,7 +98,7 @@ Guarda este endereço: é o mesmo para o Surface e para o telemóvel.
 ### Alternativa mais "blindada": modo quiosque do Edge
 Cria um atalho no ambiente de trabalho com este destino (troca o endereço):
 ```
-"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --kiosk "https://NOME-DA-CONTA.github.io/ranking-sub19/#/ecra" --edge-kiosk-type=fullscreen
+"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --kiosk "https://joaocorreiatr.github.io/ranking-sub19-Leixoes/#/ecra" --edge-kiosk-type=fullscreen
 ```
 Para sair do modo quiosque: `Alt + F4`.
 
@@ -106,20 +106,32 @@ Para sair do modo quiosque: `Alt + F4`.
 
 ## Como se usa no treino
 
+**Antes do treino (ou no início): preparar os exercícios** — separador **Treino** no telemóvel.
+1. **Criar o primeiro exercício**: nome (opcional) e pontos por vitória.
+2. Formar as **equipas desse exercício**: escolhe a cor (ex.: Laranja) e toca nos jogadores. "Não treina" marca quem faltou (vale para o treino todo).
+3. **+ Novo** para o exercício seguinte: começa com as mesmas equipas do anterior; muda só quem troca de equipa. "Copiar anterior" volta a copiá-las.
+
+**Durante o treino**
+
 | Quando | O treinador faz (telemóvel) | O Surface mostra |
 |---|---|---|
-| Início | Separador **Registar** → toca numa cor (ex.: Laranja) e depois nos jogadores dessa equipa. "Fora hoje" para quem faltou. | — |
-| Fim de cada exercício | (Nome opcional) → pontos → toca na **equipa que ganhou** → **Registar** | Celebração com a cor da equipa, as fotos e um som; a tabela reordena-se e os pontos sobem a contar |
-| Engano | Botão **Anular** (aparece 2 min) ou separador **Hoje** → Anular | Aviso "Registo anulado"; os pontos descem |
-| Equipas mudam | Escolhe a cor e toca nos jogadores. As equipas mantêm-se até as mudares. | — |
-| Empate / 2.º e 3.º lugar / individual | Separadores **Empate**, **Lugares** e **Individual** em "Resultado" | Celebração com cada equipa e os respetivos pontos |
+| Fim de um exercício | Toca no exercício (em cima) → toca na **equipa que ganhou** → **Registar**. A app passa sozinha ao exercício seguinte. | Salta para o ecrã **1 · Exercício**: equipa vencedora, pontos, fotos e um som |
+| As equipas mudam | Abre o exercício e toca nos jogadores com outra cor | — |
+| Engano | **Anular** (aparece no topo durante 2 min), ou no exercício → "Anular resultado", ou separador **Hoje** | Aviso "Resultado anulado"; os pontos descem |
+| Empate / 2.º e 3.º lugar / individual | **Empate**, **Lugares** ou **Individual** em "Resultado" | Cada equipa com os seus pontos |
 | Corrigir pontos | **Mais** → Ajuste manual | Aviso "Ajuste de pontos" |
 
-- O ranking **recomeça a 0 no dia 1 de cada mês** sem ser preciso fazer nada. O histórico de cada mês fica em **Mais** → **Histórico**.
-- No topo do ecrã aparece o **"Jogador de \<mês anterior\>"**.
+**O Surface roda três ecrãs, 10 segundos cada:**
+1. **Exercício** — a equipa que ganhou o último exercício e a lista do treino de hoje (feitos, a seguir, por jogar). Sem resultados ainda, mostra o top 5 do mês.
+2. **Grelha** — todos os jogadores, com pontos, "+N hoje" e setas de subida/descida.
+3. **Top 3 + resto** — pódio em destaque e a restante classificação.
+
+Quem ganhou o último exercício aparece com contorno verde nos ecrãs 2 e 3. Se chegarem dois resultados seguidos, cada um fica 5 s no ecrã 1.
+
+- O ranking **recomeça a 0 no dia 1 de cada mês** sem ser preciso fazer nada. O histórico fica em **Mais** → **Histórico**.
 - **Desempate**: primeiro os pontos, depois o número de exercícios ganhos no mês, depois a ordem alfabética.
-- **Sem rede no telemóvel?** O registo fica guardado ("1 por enviar") e é enviado sozinho quando a rede voltar.
-- **Sem rede no Surface?** Aparece "Sem ligação". Quando a rede volta, a tabela atualiza-se sozinha.
+- **Sem rede no telemóvel?** Resultados e alterações às equipas ficam guardados ("A enviar…") e seguem sozinhos quando a rede voltar.
+- **Sem rede no Surface?** Aparece "Sem ligação". Quando a rede volta, atualiza-se sozinho.
 
 ## Emblema do clube (opcional)
 Guarda o emblema como `assets/emblema.png` (fundo transparente, ~256×256), carrega-o no GitHub e em `js/config.js` escreve `emblema: 'assets/emblema.png'`. Aparece no canto do ecrã. Sem ele, é usado um ícone genérico.

@@ -1,101 +1,81 @@
-// ECRÃ DE EXPOSIÇÃO (Surface 3) — estilo Scrolltide: um ecrã é uma resposta.
-// Pergunta que responde: "Quem lidera o ranking deste mês, e quem está a ganhar pontos hoje?"
-// Palco fixo de 1280×853 (o Surface a 150 %) escalado para caber. Só se anima transform e opacity.
+// ECRÃ DE EXPOSIÇÃO (Surface 3) — três ecrãs em rotação, 10 s cada:
+//   1. Exercício: a equipa que ganhou o último exercício + o treino de hoje
+//   2. Grelha: todos os jogadores
+//   3. Top 3 + resto
+// Um resultado novo salta logo para o ecrã 1. Palco fixo de 1280×853 escalado.
 import { calcularRanking, vencedorMes } from './ranking.js';
 import { CONFIG } from './config.js';
 import { corPorId, rotuloLugar } from './cores.js';
+import { CHAVE_TREINO, planoDeHoje, grupos } from './plano.js';
 import { desbloquear, somPontos, somLider } from './som.js';
-import {
-  dayKey, monthKey, prevMonthKey, monthName, monthOnly, esc, iniciais, nomeCurto, corAvatar,
-  sleep, reduzMovimento, horaHM, UX_EASE, UX_POP, UX_STATE,
-} from './util.js';
+import { dayKey, monthKey, prevMonthKey, monthName, monthOnly, esc, iniciais, nomeCurto, corAvatar, horaHM, reduzMovimento } from './util.js';
 
 const W = 1280, H = 853;
-const AREA = { x: 24, y: 210, w: 1232, h: 619 };
-const TROCA_MS = 20000;
-const RECENTE_MS = 10 * 60e3;
+const DUR = 10000;                 // tempo de cada ecrã
+const DUR_FILA = 5000;             // com resultados em espera, cada um fica 5 s
+const RECENTE_MS = 10 * 60e3;      // resultados mais antigos não são "novos"
+const TELAS = [
+  { id: 'ex', nome: 'Exercício' },
+  { id: 'grelha', nome: 'Grelha' },
+  { id: 'top', nome: 'Top 3' },
+];
+const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const fmt = new Intl.NumberFormat('pt-PT');
 
-const SETA_CIMA = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2 11 10H1z" fill="currentColor"/></svg>';
-const SETA_BAIXO = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10 1 2h10z" fill="currentColor"/></svg>';
-const ICON_ECRA = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+const SETA_C = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9 8.5H1z" fill="currentColor"/></svg>';
+const SETA_B = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 8.5 1 1.5h8z" fill="currentColor"/></svg>';
+const ICON_ECRA = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 
 export async function montar(raiz, be) {
-  raiz.className = 'ux'; raiz.removeAttribute('data-theme');
+  raiz.className = 'rk';
   document.body.className = 'pagina-ecra';
   raiz.innerHTML = `
     <div class="ecra">
-      <div class="palco sem-anim" id="palco">
-        <header class="topo">
-          <img class="emblema" src="${esc(CONFIG.emblema || 'icons/icon.svg')}" alt="" onerror="this.onerror=null;this.src='icons/icon.svg'">
-          <div class="topo-tit">
+      <div class="palco" id="palco">
+        <header class="faixa">
+          ${CONFIG.emblema ? `<img class="emblema" src="${esc(CONFIG.emblema)}" alt="" onerror="this.remove()">` : ''}
+          <div class="faixa-tit">
             <h1>Ranking Sub-19</h1>
-            <p class="ux-label">Leixões SC · <span id="mes"></span></p>
+            <p>Leixões SC · <span id="mes"></span></p>
           </div>
-          <nav class="vistas" aria-label="Vista">
-            <span class="vista" data-v="A">Pódio e lista<i></i></span>
-            <span class="vista" data-v="B">Grelha<i></i></span>
+          <nav class="telas" aria-label="Ecrãs">
+            ${TELAS.map((t, i) => `<span class="tela-sep" data-t="${t.id}"><b>${i + 1}</b>${t.nome}<i></i></span>`).join('')}
           </nav>
-          <div class="topo-dir">
-            <span class="ux-chip" data-tone="warning" id="ligacao" hidden>Sem ligação · a tentar</span>
-            ${be.modo === 'demo' ? '<span class="ux-chip ux-sample">Demonstração</span>' : ''}
-            <time class="relogio ux-num" id="relogio"></time>
+          <div class="faixa-dir">
+            <span class="pill ambar" id="ligacao" hidden>Sem ligação</span>
+            ${be.modo === 'demo' ? '<span class="pill faixa-demo">Demonstração</span>' : ''}
+            <time class="relogio num" id="relogio"></time>
           </div>
         </header>
-
-        <section class="kpis" aria-label="Resumo">
-          <article class="ux-card kpi" id="kLider">
-            <p class="ux-label">Líder de <span id="kLiderMes"></span></p>
-            <div class="kpi-corpo" id="kLiderCorpo"></div>
-          </article>
-          <article class="ux-card kpi" id="kHoje">
-            <p class="ux-label">Pontos hoje</p>
-            <div class="kpi-linha">
-              <strong class="kpi-num ux-num" id="kHojeN" data-total-of="hoje">0</strong>
-              <svg class="spark" id="kSpark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><path/></svg>
-            </div>
-            <p class="kpi-rodape" id="kHojeSub"></p>
-          </article>
-          <article class="ux-card kpi" id="kEx">
-            <p class="ux-label">Exercícios hoje</p>
-            <div class="kpi-linha"><strong class="kpi-num ux-num" id="kExN">0</strong></div>
-            <p class="kpi-rodape" id="kExSub"></p>
-          </article>
-          <article class="ux-card kpi" id="kMes">
-            <p class="ux-label">Jogador de <span id="kMesNome"></span></p>
-            <div class="kpi-corpo" id="kMesCorpo"></div>
-          </article>
-        </section>
-
-        <section class="layout" id="layA" aria-label="Pódio e lista"></section>
-        <section class="layout" id="layB" aria-label="Grelha" style="opacity:0;visibility:hidden"></section>
-        <p class="aviso ux-chip" id="aviso" role="status" hidden></p>
-        <button class="btn-ecra ux-button" id="btnEcra" aria-label="Ecrã inteiro">${ICON_ECRA}</button>
+        <main class="area" id="area"></main>
+        <p class="aviso" id="aviso" role="status" hidden></p>
+        <button class="btn-ecra" id="btnEcra" aria-label="Ecrã inteiro">${ICON_ECRA}</button>
       </div>
       <button class="arranque" id="arranque">
-        <span class="ux-card arranque-card">
-          <span class="ux-label">Ecrã de exposição</span>
-          <span class="arranque-tit">Tocar para começar</span>
-          <span class="arranque-sub">Liga o ecrã inteiro e o som.</span>
+        <span class="arranque-card">
+          <span class="etq">Ecrã de exposição</span>
+          <strong>Tocar para começar</strong>
+          <span>Liga o ecrã inteiro e o som.</span>
         </span>
       </button>
     </div>`;
 
   const $ = id => raiz.querySelector('#' + id);
-  const palco = $('palco');
+  const palco = $('palco'), area = $('area');
 
   // ---------- Estado ----------
   let mes = monthKey(), dia = dayKey();
   let jogadores = new Map((await be.getJogadores()).map(j => [j.id, j]));
   let registos = new Map((await be.getRegistosMeses([mes, prevMonthKey(mes)])).map(r => [r.id, r]));
+  let plano = planoDeHoje(await be.getEstado(CHAVE_TREINO));
   let ranking = [];
-  const layouts = {
-    A: { el: $('layA'), itens: new Map(), calc: calcA },
-    B: { el: $('layB'), itens: new Map(), calc: calcB },
-  };
-  let ativo = 'A';
-  let ocupado = false, ultimoMarco = Date.now();
-  const fila = [];
+  let tela = 'ex';
+  let foco = null;                 // registo em destaque no ecrã 1 (o mais recente, ou o que está a ser celebrado)
+  const porCelebrar = [];          // resultados novos à espera de vez
+  let novoLider = null;            // { id, ate }
+  const vistoPorTela = { grelha: new Map(), top: new Map() };  // últimos totais mostrados (para a contagem)
+  let timer = null, progAnim = null;
+  let mostradoEm = 0;              // quando o resultado em destaque começou a ser celebrado
   const temporizadores = [];
 
   function escalar() {
@@ -104,401 +84,351 @@ export async function montar(raiz, be) {
   }
   escalar();
   addEventListener('resize', escalar);
-
   const relogio = () => { $('relogio').textContent = horaHM(new Date()); };
   relogio();
 
-  // ---------- Utilitários de apresentação ----------
-  function fotoHTML(j, cls = 'foto') {
+  // ---------- Dados derivados ----------
+  const recalcular = () => { ranking = calcularRanking([...jogadores.values()], [...registos.values()], { mes, dia }); };
+  const exerciciosHoje = () => [...registos.values()]
+    .filter(r => r.tipo === 'exercicio' && !r.anulado && dayKey(r.criado_em) === dia)
+    .sort((a, b) => a.criado_em.localeCompare(b.criado_em));
+  const ultimoExercicio = () => { const l = exerciciosHoje(); return l[l.length - 1] || null; };
+  const recentes = () => {
+    const r = foco && Date.now() - new Date(foco.criado_em).getTime() < RECENTE_MS && !foco.anulado ? foco : null;
+    return new Set(r ? r.entradas.filter(e => e.p > 0).map(e => e.j) : []);
+  };
+
+  // ---------- Peças ----------
+  function foto(j, cls = '') {
     return j?.foto
-      ? `<img class="${cls}" src="${esc(j.foto)}" alt="" decoding="async">`
-      : `<span class="${cls} ini" style="background:${corAvatar(j?.id || '')}" aria-hidden="true">${esc(iniciais(j?.nome))}</span>`;
+      ? `<img class="ft ${cls}" src="${esc(j.foto)}" alt="" decoding="async">`
+      : `<span class="ini ${cls}" style="background:${corAvatar(j?.id || '')}" aria-hidden="true">${esc(iniciais(j?.nome))}</span>`;
   }
-  // Nunca só a cor: seta + número + texto para leitores de ecrã.
-  function setaHTML(d) {
-    if (d > 0) return `<span class="ux-chip" data-tone="positive" aria-label="Subiu ${d}">${SETA_CIMA}${d}</span>`;
-    if (d < 0) return `<span class="ux-chip" aria-label="Desceu ${-d}">${SETA_BAIXO}${-d}</span>`;
+  function seta(d) {
+    if (d > 0) return `<span class="pill verde" title="Subiu ${d}">${SETA_C}${d}</span>`;
+    if (d < 0) return `<span class="pill" title="Desceu ${-d}">${SETA_B}${-d}</span>`;
     return '';
   }
-
-  // ---------- Indicadores (KPI) ----------
-  function registosHoje() {
-    return [...registos.values()].filter(r => !r.anulado && dayKey(r.criado_em) === dia).sort((a, b) => a.criado_em.localeCompare(b.criado_em));
+  const hojePill = x => (x.hoje ? `<span class="pill verde">+${x.hoje} hoje</span>` : '');
+  const tituloGrupo = g => (g.c ? `Equipa ${corPorId(g.c).nome}` : (g.ids.length === 1 ? nomeCurto(jogadores.get(g.ids[0])?.nome || 'Jogador') : 'Individual'));
+  function numeroExercicio(r) {
+    const i = plano.exercicios.findIndex(e => e.registo === r.id);
+    if (i >= 0) return i + 1;
+    return exerciciosHoje().findIndex(x => x.id === r.id) + 1 || null;
   }
-  const kpiAnt = {};
-  function atualizarKPIs(animar) {
+  // Pontos com contagem a partir do último valor mostrado neste ecrã.
+  function ptsHTML(x, mapa) {
+    const de = mapa.has(x.id) ? mapa.get(x.id) : x.total;
+    return `<b class="conta" data-de="${de}" data-para="${x.total}">${fmt.format(de)}</b>`;
+  }
+
+  // ---------- Ecrã 1: Exercício ----------
+  function telaExercicio() {
+    const r = foco && !foco.anulado && dayKey(foco.criado_em) === dia ? foco : ultimoExercicio();
+    const lista = listaTreino(r);
+    if (!r) {
+      const prox = plano.exercicios.find(e => !e.registo);
+      return `
+        <section class="ex">
+          <div class="ex-hero ex-vazio ent">
+            <p class="etq">Treino de hoje</p>
+            <h2 class="cond">Ainda sem resultados</h2>
+            <p class="ex-vazio-txt">O vencedor de cada exercício aparece aqui assim que o treinador o registar.</p>
+            ${ranking.some(x => x.total > 0) ? `
+              <div class="ex-mini">
+                <p class="etq">Classificação de ${monthOnly(mes)}</p>
+                <ol>${ranking.filter(x => x.total > 0).slice(0, 5).map(x => `<li class="ent"><span class="num">${x.pos}</span><span class="ex-mini-ft">${foto(x)}</span><strong class="cond">${esc(nomeCurto(x.nome))}</strong><b class="num">${fmt.format(x.total)}<small>pts</small></b></li>`).join('')}</ol>
+              </div>` : ''}
+            ${prox ? `<p class="ex-prox"><span class="etq">A seguir</span><strong class="cond">${esc(prox.nome || 'Exercício 1')}</strong><span class="pill">${prox.pontos} pts</span></p>` : ''}
+          </div>
+          ${lista}
+        </section>`;
+    }
+    const gs = grupos(r.entradas).filter(g => g.p > 0);
+    const g0 = gs[0] || { c: null, l: 1, p: 0, ids: [] };
+    const multi = gs.length > 1;
+    const cor = multi ? { cor: '#121316', texto: '#ffffff' } : corPorId(g0.c);
+    const n = numeroExercicio(r);
     const lider = ranking[0];
-    $('kLiderMes').textContent = monthOnly(mes);
-    const chaveLider = lider && lider.total > 0 ? `${lider.id}|${lider.foto ? 1 : 0}` : '';
-    if (chaveLider !== kpiAnt.lider) {
-      kpiAnt.lider = chaveLider;
-      $('kLiderCorpo').innerHTML = chaveLider
-        ? `${fotoHTML(lider, 'kpi-foto')}<div class="kpi-quem"><strong>${esc(nomeCurto(lider.nome))}</strong><span class="kpi-num-s ux-num"><b id="kLiderPts" data-v="${lider.total}">${fmt.format(lider.total)}</b> pts</span></div>`
-        : '<p class="kpi-vazio">Ainda sem pontos este mês.</p>';
-    } else if (chaveLider) {
-      const b = $('kLiderPts');
-      if (Number(b.dataset.v) !== lider.total) {
-        if (animar) contar(b, Number(b.dataset.v), lider.total); else b.textContent = fmt.format(lider.total);
-        b.dataset.v = lider.total;
-      }
-    }
-
-    // Pontos hoje = soma dos "+N hoje" de todos os jogadores (a mesma conta, dois sítios).
-    const hoje = ranking.reduce((s, x) => s + x.hoje, 0);
-    const n = $('kHojeN');
-    const antes = Number(n.dataset.v ?? 0);
-    if (animar && antes !== hoje) contar(n, antes, hoje); else n.textContent = fmt.format(hoje);
-    n.dataset.v = hoje;
-    const rs = registosHoje();
-    const comPontos = ranking.filter(x => x.hoje > 0).length;
-    $('kHojeSub').textContent = hoje ? `${comPontos} ${comPontos === 1 ? 'jogador pontuou' : 'jogadores pontuaram'}` : 'Ainda ninguém pontuou hoje';
-    // Sparkline: pontos acumulados ao longo dos registos de hoje.
-    let acc = 0;
-    const serie = [0, ...rs.map(r => (acc += r.entradas.reduce((s, e) => s + e.p, 0)))];
-    const path = $('kSpark').querySelector('path');
-    path.setAttribute('d', serie.length > 1 && acc > 0
-      ? serie.map((v, i) => `${i ? 'L' : 'M'}${((i / (serie.length - 1)) * 100).toFixed(2)},${(26 - (v / acc) * 24).toFixed(2)}`).join('')
-      : 'M0,26L100,26');
-
-    const ex = rs.filter(r => r.tipo === 'exercicio');
-    $('kExN').textContent = ex.length;
-    const ult = ex[ex.length - 1];
-    $('kExSub').textContent = ult ? `Último: ${ult.nome || 'Exercício'} · ${horaHM(ult.criado_em)}` : 'Nenhum exercício registado';
-
-    const pm = prevMonthKey(mes);
-    $('kMesNome').textContent = monthOnly(pm);
-    const v = vencedorMes([...jogadores.values()], [...registos.values()], pm);
-    const chaveMes = v ? `${v.id}|${v.total}|${v.foto ? 1 : 0}` : '-';
-    if (chaveMes !== kpiAnt.mes) {
-      kpiAnt.mes = chaveMes;
-      $('kMesCorpo').innerHTML = v
-        ? `${fotoHTML(v, 'kpi-foto')}<div class="kpi-quem"><strong>${esc(nomeCurto(v.nome))}</strong><span class="kpi-num-s ux-num"><b>${fmt.format(v.total)}</b> pts</span></div>`
-        : '<p class="kpi-vazio">Sem dados do mês anterior.</p>';
-    }
+    const mostrarLider = novoLider && novoLider.ate > Date.now() && lider && lider.id === novoLider.id;
+    const jogs = g0.ids.map(id => jogadores.get(id)).filter(Boolean);
+    // Poucos vencedores → fotos maiores; muitos → mais colunas.
+    const nj = Math.min(jogs.length, 14);
+    const cols = nj <= 4 ? Math.max(nj, 1) : nj <= 6 ? 3 : nj <= 8 ? 4 : Math.ceil(nj / 2);
+    const tamFt = nj <= 6 ? 150 : nj <= 10 ? 124 : 100;
+    return `
+      <section class="ex">
+        <div class="ex-hero ent">
+          <div class="ex-banda" style="--c:${cor.cor};--t:${cor.texto}">
+            <span class="ex-banda-fundo"></span>
+            <p class="ex-meta"><span>${n ? `Exercício ${n}` : 'Exercício'}</span><span>${esc(r.nome || 'Sem nome')}</span><span>${horaHM(r.criado_em)}</span></p>
+            ${multi ? `
+              <ul class="ex-grupos">${gs.slice(0, 3).map(g => `
+                <li><i class="dot" style="background:${g.c ? corPorId(g.c).cor : '#888'}"></i><strong class="cond">${esc(tituloGrupo(g))}</strong><span class="ex-lugar">${rotuloLugar(g.l)}</span><b class="num">+${g.p}</b></li>`).join('')}
+              </ul>` : `
+              <div class="ex-vence">
+                <div><span class="ex-venceu">Venceu</span><h2 class="cond">${esc(tituloGrupo(g0))}</h2></div>
+                <p class="ex-pts num">+${g0.p}<small>pts</small></p>
+              </div>`}
+          </div>
+          <div class="ex-jogs" style="--cols:${cols};--ft:${tamFt}px">
+            ${jogs.slice(0, 14).map(j => `<figure class="ex-j ent"><span class="ex-j-ft">${foto(j)}</span><figcaption class="cond">${esc(nomeCurto(j.nome))}</figcaption></figure>`).join('')}
+          </div>
+          ${mostrarLider ? `<p class="ex-lider ent"><span class="pill vermelho">Novo líder</span><strong>${esc(lider.nome)}</strong><span class="num">${fmt.format(lider.total)} pts</span></p>` : ''}
+        </div>
+        ${lista}
+      </section>`;
   }
 
-  // ---------- Layouts (posições absolutas no palco) ----------
-  function calcA(lista) {
-    const slots = [], max = lista[0]?.total || 0;
-    const topW = 376, gap = 12;
-    const topH = (AREA.h - 2 * gap) / 3;
-    lista.slice(0, 3).forEach((x, i) => slots.push({ x: AREA.x, y: AREA.y + i * (topH + gap), w: topW, h: topH, id: x.id, kind: 'top', x2: x, max }));
-    const resto = lista.slice(3);
-    if (resto.length) {
-      const lx = AREA.x + topW + gap, lw = AREA.x + AREA.w - lx;
-      slots.push(...listaSlots(resto, lx, lw, max));
-    }
-    return slots;
-  }
-  function listaSlots(resto, lx, lw, max) {
-    const cols = resto.length > 9 ? 2 : 1, colGap = 12, rowGap = 6;
-    const colW = (lw - (cols - 1) * colGap) / cols;
-    const linhas = Math.ceil(resto.length / cols);
-    const rowH = Math.min(60, (AREA.h - (linhas - 1) * rowGap) / linhas);
-    return resto.map((x, i) => {
-      const c = Math.floor(i / linhas), r = i % linhas;
-      return { x: lx + c * (colW + colGap), y: AREA.y + r * (rowH + rowGap), w: colW, h: rowH, id: x.id, kind: 'lin', x2: x, max };
+  function listaTreino(destaque) {
+    // Exercícios do plano + resultados registados fora do plano, por ordem.
+    const linhas = [];
+    const usados = new Set();
+    plano.exercicios.forEach((e, i) => {
+      const r = e.registo ? registos.get(e.registo) : null;
+      const ok = r && !r.anulado;
+      if (ok) usados.add(r.id);
+      linhas.push({ n: i + 1, nome: e.nome || `Exercício ${i + 1}`, pontos: e.pontos, r: ok ? r : null });
     });
+    for (const r of exerciciosHoje()) if (!usados.has(r.id)) linhas.push({ n: null, nome: r.nome || 'Exercício', pontos: Math.max(...r.entradas.map(x => x.p)), r });
+    const prox = linhas.find(l => !l.r);
+    const MAX = 9;
+    const corte = Math.max(0, linhas.length - MAX);
+    const vis = linhas.slice(corte);
+    return `
+      <aside class="treino ent">
+        <h3 class="etq">Treino de hoje</h3>
+        ${linhas.length ? `
+          ${corte ? `<p class="treino-mais">+${corte} ${corte === 1 ? 'exercício anterior' : 'exercícios anteriores'}</p>` : ''}
+          <ol class="treino-lista">${vis.map(l => {
+            const gs = l.r ? grupos(l.r.entradas).filter(g => g.p > 0) : [];
+            const g = gs[0];
+            const est = l.r ? (destaque && l.r.id === destaque.id ? 'agora' : 'feito') : (l === prox ? 'seguir' : 'por');
+            return `<li class="tr ${est}">
+              <span class="tr-n num">${l.n ?? '·'}</span>
+              <span class="tr-txt"><strong class="cond">${esc(l.nome)}</strong><span>${l.r ? horaHM(l.r.criado_em) : est === 'seguir' ? 'A seguir' : 'Por jogar'} · ${l.pontos} pts</span></span>
+              ${g ? `<span class="tr-res"><i class="dot" style="background:${g.c ? corPorId(g.c).cor : '#888'}"></i>${esc(g.c ? corPorId(g.c).nome : (g.ids.length === 1 ? nomeCurto(jogadores.get(g.ids[0])?.nome || '').split(' ')[0] : 'Indiv.'))}${gs.length > 1 ? ` +${gs.length - 1}` : ''}</span>` : '<span class="tr-res tr-nada" aria-label="Sem resultado">—</span>'}
+            </li>`;
+          }).join('')}</ol>` : '<p class="treino-vazio">O treinador ainda não preparou os exercícios.</p>'}
+      </aside>`;
   }
-  function calcB(lista) {
-    const n = lista.length, max = lista[0]?.total || 0;
+
+  // ---------- Ecrã 2: Grelha ----------
+  function telaGrelha() {
+    if (!ranking.length) return semJogadores();
+    const n = ranking.length;
     const cols = n <= 12 ? 4 : n <= 25 ? 5 : n <= 36 ? 6 : 7;
-    const linhas = Math.max(1, Math.ceil(n / cols)), gap = 10;
-    const cw = (AREA.w - (cols - 1) * gap) / cols;
-    const ch = Math.min(150, (AREA.h - (linhas - 1) * gap) / linhas);
-    return lista.map((x, i) => ({
-      x: AREA.x + (i % cols) * (cw + gap), y: AREA.y + Math.floor(i / cols) * (ch + gap), w: cw, h: ch,
-      id: x.id, kind: 'cart', x2: x, max,
-    }));
-  }
-
-  const MARKUP = {
-    top: `
-      <span class="flash"></span>
-      <div class="t-cab"><span class="ux-label"><span class="pos"></span>.º lugar</span><span class="seta-c"></span></div>
-      <div class="t-corpo">
-        <span class="foto-c"></span>
-        <div class="t-txt"><span class="nome"></span><span class="vit"></span></div>
-      </div>
-      <div class="t-pe"><span class="total ux-num"><b>0</b><small>pts</small></span><span class="hoje ux-chip" data-tone="positive" data-part-of="hoje"></span></div>
-      <span class="trilho"><i></i></span>`,
-    lin: `
-      <span class="flash"></span>
-      <span class="pos"></span>
-      <span class="foto-c"></span>
-      <span class="l-txt"><span class="l-linha"><span class="nome"></span><span class="seta-c"></span><span class="hoje ux-chip" data-tone="positive" data-part-of="hoje"></span></span><span class="trilho"><i></i></span></span>
-      <span class="total ux-num"><b>0</b></span>`,
-    cart: `
-      <span class="flash"></span>
-      <div class="c-cab"><span class="ux-label">#<span class="pos"></span></span><span class="seta-c"></span></div>
-      <div class="c-corpo"><span class="foto-c"></span><span class="nome"></span></div>
-      <div class="c-pe"><span class="total ux-num"><b>0</b><small>pts</small></span><span class="hoje ux-chip" data-tone="positive" data-part-of="hoje"></span></div>`,
-  };
-  function criarItem(kind) {
-    const el = document.createElement('div');
-    el.className = `item ${kind}`;
-    el.innerHTML = MARKUP[kind];
-    el._v = { total: 0 };
-    return el;
-  }
-
-  function atualizarItem(el, s, animar) {
-    const x = s.x2, v = el._v;
-    if (v.pos !== x.pos) { el.querySelector('.pos').textContent = x.pos; v.pos = x.pos; }
-    el.dataset.lider = x.pos === 1 && x.total > 0 ? '1' : '';
-    if (v.delta !== x.delta) { el.querySelector('.seta-c').innerHTML = setaHTML(x.delta); v.delta = x.delta; }
-    if (v.foto !== (x.foto || '') || v.nome !== x.nome) { el.querySelector('.foto-c').innerHTML = fotoHTML(x); v.foto = x.foto || ''; }
-    if (v.nome !== x.nome) { const n = el.querySelector('.nome'); n.textContent = nomeCurto(x.nome); n.title = x.nome; v.nome = x.nome; }
-    const vit = el.querySelector('.vit');
-    if (vit && v.vit !== x.vitorias) { vit.textContent = `${x.vitorias} ${x.vitorias === 1 ? 'exercício ganho' : 'exercícios ganhos'}`; v.vit = x.vitorias; }
-    if (v.hoje !== x.hoje) {
-      const h = el.querySelector('.hoje');
-      h.textContent = x.hoje ? `+${x.hoje} hoje` : '';
-      h.hidden = !x.hoje;
-      v.hoje = x.hoje;
-    }
-    const tr = el.querySelector('.trilho i');
-    if (tr) tr.style.transform = `scaleX(${s.max > 0 ? Math.max(0.012, x.total / s.max) : 0})`;
-    const b = el.querySelector('.total b');
-    if (v.total !== x.total) {
-      if (animar) contar(b, v.total, x.total); else b.textContent = fmt.format(x.total);
-      v.total = x.total;
-    }
-  }
-
-  // Contagem (house: ~1,3 s, curva quártica). O valor final fica sempre escrito no fim.
-  function contar(el, de, para, dur = 1300) {
-    if (reduzMovimento()) { el.textContent = fmt.format(para); return; }
-    const t0 = performance.now(), id = (el._cnt = (el._cnt || 0) + 1);
-    const passo = t => {
-      if (el._cnt !== id) return;
-      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 4);
-      el.textContent = fmt.format(Math.round(de + (para - de) * e));
-      if (k < 1) requestAnimationFrame(passo);
-    };
-    requestAnimationFrame(passo);
-  }
-
-  function render(nome, lista, { animar = false, ganhos = null } = {}) {
-    const L = layouts[nome], slots = L.calc(lista), reduz = reduzMovimento();
-    const antigosPorId = new Map();
-    for (const el of L.itens.values()) antigosPorId.set(el.dataset.id, el);
-    const vistos = new Set();
-    for (const s of slots) {
-      const key = `${s.kind}:${s.id}`; vistos.add(key);
-      let el = L.itens.get(key);
-      const alvo = `translate(${s.x}px, ${s.y}px)`;
-      if (!el) {
-        el = criarItem(s.kind); el.dataset.id = s.id; L.itens.set(key, el);
-        el.style.width = `${s.w}px`; el.style.height = `${s.h}px`;
-        const velho = antigosPorId.get(s.id);
-        el.style.transition = 'none';
-        if (animar) el.style.opacity = '0';
-        // Muda de tipo (lista ↔ destaque): nasce no sítio do antigo e desliza.
-        el.style.transform = animar && velho?._pos && !reduz
-          ? `translate(${velho._pos.x + velho._pos.w / 2 - s.w / 2}px, ${velho._pos.y + velho._pos.h / 2 - s.h / 2}px)`
-          : alvo;
-        L.el.append(el);
-        atualizarItem(el, s, false);
-        el.offsetWidth;
-        el.style.transition = '';
-      } else {
-        const mudou = el._pos && (el._pos.x !== s.x || el._pos.y !== s.y);
-        if (animar && reduz && mudou) el.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 300, easing: UX_STATE });
-        atualizarItem(el, s, animar);
-      }
-      el.style.width = `${s.w}px`; el.style.height = `${s.h}px`;
-      el.style.transform = alvo;
-      el.style.opacity = '1';
-      el.style.zIndex = el._pos && s.y < el._pos.y ? '2' : '1';
-      el._pos = s;
-    }
-    for (const [key, el] of L.itens) {
-      if (vistos.has(key)) continue;
-      L.itens.delete(key);
-      if (animar) { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); } else el.remove();
-    }
-    const vazio = L.el.querySelector('.vazio-ecra');
-    if (!slots.length && !vazio) L.el.insertAdjacentHTML('beforeend', '<div class="ux-card vazio-ecra"><p class="vazio-tit">Ainda não há jogadores</p><p>Adiciona o plantel no modo treinador, separador “Plantel”.</p></div>');
-    else if (slots.length) vazio?.remove();
-    if (animar && ganhos) for (const [id, info] of ganhos) destacar(L, id, info);
-  }
-
-  function itemDe(L, id) { for (const el of L.itens.values()) if (el.dataset.id === id) return el; return null; }
-
-  // Quem pontuou: fundo positivo que desvanece + chip "+3" com um pequeno pop.
-  function destacar(L, id, { p }) {
-    const el = itemDe(L, id); if (!el) return;
-    el.querySelector('.flash').animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 0 }], { duration: 2000, easing: UX_STATE });
-    const chip = document.createElement('span');
-    chip.className = 'ux-chip ganho'; chip.dataset.tone = 'positive'; chip.textContent = `+${p}`;
-    el.append(chip);
-    const reduz = reduzMovimento();
-    chip.animate(reduz
-      ? [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }]
-      : [{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'scale(1)', offset: 0.18 }, { opacity: 1, transform: 'scale(1)', offset: 0.8 }, { opacity: 0, transform: 'scale(1)' }],
-      { duration: 1900, delay: 200, easing: UX_POP, fill: 'both' }).finished.then(() => chip.remove());
-  }
-
-  // ---------- Celebração: um cartão que responde "quem ganhou e quanto" ----------
-  function grupos(r) {
-    const m = new Map();
-    for (const e of r.entradas) {
-      const k = `${e.c}|${e.l}|${e.p}`;
-      if (!m.has(k)) m.set(k, { c: e.c, l: e.l, p: e.p, ids: [] });
-      m.get(k).ids.push(e.j);
-    }
-    const ordem = l => (l === 1 ? 0 : l === 0 ? 1 : l);
-    return [...m.values()].sort((a, b) => ordem(a.l) - ordem(b.l) || b.p - a.p);
-  }
-
-  async function celebrar(r, curta) {
-    const gs = grupos(r).slice(0, 3);
-    const titulo = g => (g.c ? `Equipa ${corPorId(g.c).nome}` : (g.ids.length === 1 ? nomeCurto(jogadores.get(g.ids[0])?.nome || '') : 'Individual'));
-    const fotos = g => g.ids.slice(0, 14).map(id => jogadores.get(id)).filter(Boolean)
-      .map(j => `<li class="cel-f">${fotoHTML(j)}<span>${esc(nomeCurto(j.nome).split(' ')[0])}</span></li>`).join('');
-    const nJog = gs.reduce((s, g) => s + g.ids.length, 0);
-    const total = gs.reduce((s, g) => s + g.p * g.ids.length, 0);
-    const el = document.createElement('div');
-    el.className = 'cel';
-    el.setAttribute('role', 'status');
-    el.innerHTML = `
-      <div class="cel-fundo"></div>
-      <div class="ux-card cel-card">
-        <div class="cel-cab cel-a"><span class="ux-label">Exercício · ${esc(r.nome || 'sem nome')}</span><span class="ux-label">${horaHM(r.criado_em)}</span></div>
-        ${gs.map((g, i) => `
-          <div class="cel-grupo ${i ? 'sec' : ''}">
-            <div class="cel-linha cel-a">
-              <span class="cel-equipa"><i class="cel-dot" style="background:${g.c ? corPorId(g.c).cor : 'var(--ux-ink-3)'}"></i>${esc(titulo(g))}</span>
-              ${g.l !== 1 ? `<span class="ux-chip">${rotuloLugar(g.l)}</span>` : ''}
-              <span class="cel-pts ux-num">+${g.p}<small>pts</small></span>
+    const linhas = Math.ceil(n / cols);
+    const rec = recentes(), mapa = vistoPorTela.grelha;
+    const lider = novoLider && novoLider.ate > Date.now() ? novoLider.id : null;
+    return `
+      <section class="grelha" style="--cols:${cols};--linhas:${linhas}">
+        ${ranking.map(x => `
+          <article class="gc ent ${x.pos <= 3 && x.total > 0 ? `m${x.pos}` : ''} ${rec.has(x.id) ? 'ganhou' : ''}">
+            <span class="gc-ft">${foto(x)}</span>
+            <div class="gc-cab">
+              <span class="gc-pos num">${x.pos}<small>º</small></span>
+              <span class="gc-pills">${lider === x.id ? '<span class="pill vermelho">Novo líder</span>' : seta(x.delta)}</span>
             </div>
-            ${i < 2 ? `<ul class="cel-fotos">${fotos(g)}</ul>` : ''}
-          </div>`).join('')}
-        <p class="cel-rodape cel-a">${nJog} ${nJog === 1 ? 'jogador' : 'jogadores'} · ${fmt.format(total)} pontos distribuídos</p>
-      </div>`;
-    palco.append(el);
-    somPontos();
+            <h3 class="gc-nome cond" title="${esc(x.nome)}">${esc(nomeCurto(x.nome))}</h3>
+            <div class="gc-pe">
+              <span class="gc-pts num">${ptsHTML(x, mapa)}<small>pts</small></span>
+              ${hojePill(x)}
+            </div>
+          </article>`).join('')}
+      </section>`;
+  }
 
+  // ---------- Ecrã 3: Top 3 + resto ----------
+  function telaTop() {
+    if (!ranking.length) return semJogadores();
+    const rec = recentes(), mapa = vistoPorTela.top;
+    const lider = novoLider && novoLider.ate > Date.now() ? novoLider.id : null;
+    const top = ranking.slice(0, 3);
+    const ordem = [top[1], top[0], top[2]].filter(Boolean);
+    const resto = ranking.slice(3);
+    const cols = resto.length > 16 ? 3 : resto.length > 6 ? 2 : 1;
+    const linhas = Math.max(1, Math.ceil(resto.length / cols));
+    return `
+      <section class="top ${resto.length ? '' : 'so-top'}">
+        <div class="pod">
+          ${ordem.map(x => `
+            <article class="pc ent m${x.pos} ${x === top[0] ? 'primeiro' : ''} ${rec.has(x.id) ? 'ganhou' : ''}">
+              <div class="pc-corpo">
+                <span class="pc-ft">${foto(x)}</span>
+                <div class="pc-txt">
+                  <span class="pc-pos num">${x.pos}<small>º</small></span>
+                  <h3 class="pc-nome cond" title="${esc(x.nome)}">${esc(nomeCurto(x.nome))}</h3>
+                  <span class="pc-vit">${x.vitorias} ${x.vitorias === 1 ? 'exercício ganho' : 'exercícios ganhos'}</span>
+                </div>
+              </div>
+              <div class="pc-pe">
+                <span class="pc-pts num">${ptsHTML(x, mapa)}<small>pts</small></span>
+                <span class="pc-pills">${lider === x.id ? '<span class="pill vermelho">Novo líder</span>' : seta(x.delta)}${hojePill(x)}</span>
+              </div>
+            </article>`).join('')}
+        </div>
+        ${resto.length ? `
+          <ol class="resto" style="--cols:${cols};--linhas:${linhas}">
+            ${resto.map(x => `
+              <li class="rl ent ${rec.has(x.id) ? 'ganhou' : ''}">
+                <span class="rl-pos num">${x.pos}</span>
+                <span class="rl-ft">${foto(x)}</span>
+                <span class="rl-nome cond" title="${esc(x.nome)}">${esc(nomeCurto(x.nome))}</span>
+                <span class="rl-pills">${seta(x.delta)}${x.hoje ? `<span class="pill verde">+${x.hoje}</span>` : ''}</span>
+                <span class="rl-pts num">${ptsHTML(x, mapa)}</span>
+              </li>`).join('')}
+          </ol>` : ''}
+      </section>`;
+  }
+
+  const semJogadores = () => `
+    <section class="sem ent">
+      <p class="etq">Plantel vazio</p>
+      <h2 class="cond">Ainda não há jogadores</h2>
+      <p>Adiciona o plantel no modo treinador, separador “Plantel”.</p>
+    </section>`;
+
+  // ---------- Mostrar um ecrã ----------
+  function desenhar(id, { entrada = true, celebrar = false } = {}) {
+    tela = id;
+    raiz.querySelectorAll('.tela-sep').forEach(s => s.classList.toggle('ativa', s.dataset.t === id));
+    area.dataset.tela = id;
+    area.innerHTML = id === 'ex' ? telaExercicio() : id === 'grelha' ? telaGrelha() : telaTop();
     const reduz = reduzMovimento();
-    const segurar = curta ? 900 : 1800;
-    const ent = reduz ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }];
-    el.querySelector('.cel-fundo').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: UX_STATE, fill: 'both' });
-    el.querySelector('.cel-card').animate(reduz ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(12px) scale(0.98)' }, { opacity: 1, transform: 'none' }], { duration: 500, easing: UX_EASE, fill: 'both' });
-    el.querySelectorAll('.cel-a').forEach((n, i) => n.animate(ent, { duration: 400, delay: 80 + i * 70, easing: UX_EASE, fill: 'both' }));
-    el.querySelectorAll('.cel-pts').forEach((n, i) => n.animate(reduz ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 450, delay: 180 + i * 90, easing: UX_POP, fill: 'both' }));
-    el.querySelectorAll('.cel-f').forEach((n, i) => n.animate(ent, { duration: 400, delay: 260 + i * 40, easing: UX_EASE, fill: 'both' }));
-
-    await sleep(500 + segurar);
-    const sai = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: UX_STATE, fill: 'both' });
-    if (!reduz) el.querySelector('.cel-card').animate([{ transform: 'none' }, { transform: 'translateY(-6px)' }], { duration: 180, easing: UX_STATE, fill: 'both' });
-    await sai.finished;
-    el.remove();
-  }
-
-  // Novo líder: o cartão "Líder" ganha um selo e contorno no destaque; o 1.º lugar acende.
-  async function novoLider() {
-    somLider();
-    const card = $('kLider'), reduz = reduzMovimento();
-    const selo = document.createElement('span');
-    selo.className = 'ux-chip selo'; selo.dataset.tone = 'accent'; selo.textContent = 'Novo líder';
-    card.append(selo);
-    card.classList.add('destaque');
-    selo.animate(reduz ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 450, easing: UX_POP, fill: 'both' });
-    $('kLiderCorpo').animate(reduz ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 500, easing: UX_EASE });
-    const top = itemDe(layouts[ativo], ranking[0].id);
-    top?.querySelector('.flash')?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0 }], { duration: 2400, easing: UX_STATE });
-    await sleep(3200);
-    await selo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: UX_STATE, fill: 'both' }).finished;
-    selo.remove(); card.classList.remove('destaque');
-  }
-
-  async function aviso(txt) {
-    const a = $('aviso'); a.textContent = txt; a.hidden = false;
-    const reduz = reduzMovimento();
-    a.animate(reduz ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translate(-50%, 6px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 300, easing: UX_EASE, fill: 'both' });
-    await sleep(2600);
-    await a.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: UX_STATE, fill: 'both' }).finished;
-    a.hidden = true;
-  }
-
-  // ---------- Aplicar alterações ----------
-  const recalcular = () => calcularRanking([...jogadores.values()], [...registos.values()], { mes, dia });
-  async function aplicar({ ganhos = null, animar = true } = {}) {
-    const antes = ranking[0];
-    ranking = recalcular();
-    $('mes').textContent = monthName(mes);
-    render(ativo, ranking, { animar, ganhos });
-    const lider = ranking[0];
-    const mudouLider = animar && lider && lider.total > 0 && antes && lider.id !== antes.id && ranking[1]?.total !== lider.total;
-    atualizarKPIs(animar);
-    if (animar) await sleep(1000);
-    if (mudouLider) await novoLider();
-  }
-
-  async function tratar(ev) {
-    if (ev.k === 'novo') {
-      const r = ev.r; registos.set(r.id, r);
-      const recente = Date.now() - new Date(r.criado_em).getTime() < RECENTE_MS && monthKey(r.criado_em) === mes;
-      if (r.anulado || !recente) return aplicar({ animar: false });
-      const ganhos = new Map(r.entradas.filter(e => e.p > 0).map(e => [e.j, e]));
-      if (r.tipo === 'exercicio') await celebrar(r, fila.length > 1);
-      else aviso(`Ajuste de pontos · ${r.entradas.map(e => `${nomeCurto(jogadores.get(e.j)?.nome || '?')} ${e.p > 0 ? '+' : '−'}${Math.abs(e.p)}`).join(', ')}`);
-      await aplicar({ ganhos });
-    } else if (ev.k === 'anulado') {
-      registos.set(ev.r.id, ev.r);
-      aviso(`Registo anulado${ev.r.nome ? ` · ${ev.r.nome}` : ''}`);
-      await aplicar();
-    } else if (ev.k === 'sync') {
-      if (ev.jogadores) jogadores = ev.jogadores;
-      if (ev.registos) registos = ev.registos;
-      await aplicar({ animar: ev.animar ?? true });
-    } else if (ev.k === 'jogador') {
-      jogadores.set(ev.row.id, ev.row);
-      kpiAnt.lider = kpiAnt.mes = null;
-      await aplicar();
+    if (entrada) {
+      area.querySelectorAll('.ent').forEach((el, i) => {
+        el.animate(reduz ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }],
+          { duration: 450, delay: Math.min(i, 30) * 22, easing: EASE, fill: 'backwards' });
+      });
+      if (celebrar && !reduz) {
+        area.querySelector('.ex-banda-fundo')?.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 600, easing: EASE, fill: 'backwards' });
+        area.querySelector('.ex-pts')?.animate([{ opacity: 0, transform: 'scale(0.7)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 500, delay: 250, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', fill: 'backwards' });
+      }
+    }
+    // Contagem dos pontos que mudaram desde a última vez que este ecrã foi mostrado.
+    const mapa = vistoPorTela[id];
+    if (mapa) {
+      area.querySelectorAll('.conta').forEach(b => {
+        const de = Number(b.dataset.de), para = Number(b.dataset.para);
+        if (de === para || reduz || !entrada) { b.textContent = fmt.format(para); return; }
+        const t0 = performance.now() + 300, dur = 900;
+        const passo = t => {
+          if (!b.isConnected) return;
+          const k = Math.max(0, Math.min(1, (t - t0) / dur)), e = 1 - Math.pow(1 - k, 3);
+          b.textContent = fmt.format(Math.round(de + (para - de) * e));
+          if (k < 1) requestAnimationFrame(passo);
+        };
+        requestAnimationFrame(passo);
+      });
+      for (const x of ranking) mapa.set(x.id, x.total);
     }
   }
 
-  async function processar() {
-    if (ocupado) return;
-    ocupado = true; pararProgresso();
-    try {
-      while (fila.length) {
-        try { await tratar(fila.shift()); } catch (e) { console.error(e); }
-      }
-    } finally { ocupado = false; ultimoMarco = Date.now(); iniciarProgresso(); }
+  // ---------- Rotação ----------
+  function agendar(ms) {
+    clearTimeout(timer);
+    progAnim?.cancel();
+    const barra = raiz.querySelector(`.tela-sep[data-t="${tela}"] i`);
+    if (barra && !reduzMovimento()) progAnim = barra.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: ms, easing: 'linear', fill: 'both' });
+    else if (barra) barra.style.transform = 'scaleX(1)';
+    timer = setTimeout(avancar, ms);
   }
-  const enfileirar = ev => { fila.push(ev); processar(); };
+  function avancar() {
+    if (porCelebrar.length) return celebrarProximo();
+    const i = TELAS.findIndex(t => t.id === tela);
+    const prox = TELAS[(i + 1) % TELAS.length].id;
+    if (prox === 'ex') foco = null; // de volta ao ecrã 1 em rotação normal: mostra o último resultado
+    desenhar(prox);
+    agendar(DUR);
+  }
+  function celebrarProximo() {
+    const r = porCelebrar.shift();
+    foco = r;
+    mostradoEm = Date.now();
+    desenhar('ex', { celebrar: true });
+    somPontos();
+    if (novoLider && novoLider.registo === r.id && novoLider.ate > Date.now()) setTimeout(somLider, 1300);
+    agendar(porCelebrar.length ? DUR_FILA : DUR);
+  }
+  function redesenharSemEntrada() { desenhar(tela, { entrada: false }); }
 
-  // ---------- Tempo real e sincronização ----------
-  const mesesValidos = () => new Set([mes, prevMonthKey(mes)]);
+  // ---------- Aviso discreto ----------
+  let avisoT;
+  function aviso(txt) {
+    const a = $('aviso'); a.textContent = txt; a.hidden = false;
+    a.animate(reduzMovimento() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translate(-50%, 8px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 300, easing: EASE, fill: 'both' });
+    clearTimeout(avisoT);
+    avisoT = setTimeout(() => a.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'both' }).finished.then(() => { a.hidden = true; }), 3000);
+  }
+
+  // ---------- Entrada de dados ----------
+  function novoRegisto(r) {
+    const liderAntes = ranking[0];
+    registos.set(r.id, r);
+    recalcular();
+    const liderDepois = ranking[0];
+    if (liderDepois && liderDepois.total > 0 && liderAntes && liderAntes.id !== liderDepois.id && ranking[1]?.total !== liderDepois.total) {
+      novoLider = { id: liderDepois.id, ate: Date.now() + RECENTE_MS, registo: r.id };
+    }
+    const recente = Date.now() - new Date(r.criado_em).getTime() < RECENTE_MS && dayKey(r.criado_em) === dia;
+    if (!recente || r.anulado) return redesenharSemEntrada();
+    if (r.tipo === 'exercicio') {
+      porCelebrar.push(r);
+      // Se nada estiver a ser celebrado, mostra já; senão entra na fila (5 s cada).
+      const passou = Date.now() - mostradoEm;
+      if (tela === 'ex' && foco && passou < DUR_FILA) agendar(DUR_FILA - passou); // espera a sua vez
+      else celebrarProximo();
+    } else {
+      aviso(`Ajuste de pontos · ${r.entradas.map(e => `${nomeCurto(jogadores.get(e.j)?.nome || '?')} ${e.p > 0 ? '+' : '−'}${Math.abs(e.p)}`).join(', ')}`);
+      redesenharSemEntrada();
+    }
+  }
+
   const desligarChange = be.onChange(ev => {
     if (ev.tabela === '*') return sincronizar(true);
     if (ev.tabela === 'registos' && ev.row) {
       const r = ev.row;
-      if (!mesesValidos().has(monthKey(r.criado_em))) return;
+      if (![mes, prevMonthKey(mes)].includes(monthKey(r.criado_em))) return;
       const ex = registos.get(r.id);
-      if (!ex) enfileirar({ k: 'novo', r });
-      else if (r.anulado && !ex.anulado) enfileirar({ k: 'anulado', r });
-    } else if (ev.tabela === 'jogadores' && ev.row) enfileirar({ k: 'jogador', row: ev.row });
+      if (!ex) novoRegisto(r);
+      else if (r.anulado && !ex.anulado) {
+        registos.set(r.id, r); recalcular();
+        const i = porCelebrar.findIndex(x => x.id === r.id); if (i >= 0) porCelebrar.splice(i, 1);
+        if (foco?.id === r.id) foco = null;
+        if (novoLider?.registo === r.id) novoLider = null;
+        aviso(`Resultado anulado${r.nome ? ` · ${r.nome}` : ''}`);
+        redesenharSemEntrada();
+      }
+    } else if (ev.tabela === 'jogadores' && ev.row) {
+      jogadores.set(ev.row.id, ev.row); recalcular(); redesenharSemEntrada();
+    } else if (ev.tabela === 'estado' && ev.row?.chave === CHAVE_TREINO) {
+      plano = planoDeHoje(ev.row.valor);
+      if (tela === 'ex') redesenharSemEntrada();
+    }
   });
 
   let aSincronizar = false;
-  async function sincronizar(comJogadores) {
+  async function sincronizar(comTudo) {
     if (aSincronizar) return; aSincronizar = true;
     try {
-      const novos = new Map((await be.getRegistosMeses([mes, prevMonthKey(mes)])).map(r => [r.id, r]));
-      const js = comJogadores ? new Map((await be.getJogadores()).map(j => [j.id, j])) : null;
-      const porCelebrar = [];
-      for (const r of novos.values()) {
-        if (!registos.has(r.id) && !r.anulado && Date.now() - new Date(r.criado_em).getTime() < RECENTE_MS) { porCelebrar.push(r); novos.delete(r.id); }
+      const rs = await be.getRegistosMeses([mes, prevMonthKey(mes)]);
+      const novos = [];
+      let mudou = false;
+      for (const r of rs) {
+        const ex = registos.get(r.id);
+        if (!ex) { novos.push(r); continue; }
+        if (ex.anulado !== r.anulado) { registos.set(r.id, r); mudou = true; }
       }
-      for (const ev of fila) if (ev.r && !novos.has(ev.r.id)) novos.set(ev.r.id, ev.r);
-      const mudou = js || novos.size !== registos.size || [...novos.values()].some(r => registos.get(r.id)?.anulado !== r.anulado);
-      if (js) kpiAnt.lider = kpiAnt.mes = null;
-      if (mudou) enfileirar({ k: 'sync', registos: novos, jogadores: js });
-      porCelebrar.sort((a, b) => a.criado_em.localeCompare(b.criado_em)).forEach(r => enfileirar({ k: 'novo', r }));
+      const ids = new Set(rs.map(r => r.id));
+      for (const id of [...registos.keys()]) if (!ids.has(id)) { registos.delete(id); mudou = true; }
+      if (comTudo) {
+        jogadores = new Map((await be.getJogadores()).map(j => [j.id, j]));
+        plano = planoDeHoje(await be.getEstado(CHAVE_TREINO));
+        mudou = true;
+      }
+      if (mudou) { recalcular(); redesenharSemEntrada(); }
+      novos.sort((a, b) => a.criado_em.localeCompare(b.criado_em)).forEach(novoRegisto);
     } catch (e) { console.warn('Sincronização falhou', e); }
     finally { aSincronizar = false; }
   }
@@ -508,58 +438,21 @@ export async function montar(raiz, be) {
   const online = () => { $('ligacao').hidden = be.status === 'offline'; sincronizar(true); };
   addEventListener('offline', offline); addEventListener('online', online);
 
-  // ---------- Alternância de vistas ----------
-  let progAnim;
-  function marcarVista() { raiz.querySelectorAll('.vista').forEach(v => v.classList.toggle('ativa', v.dataset.v === ativo)); }
-  function iniciarProgresso() {
-    progAnim?.cancel();
-    const barra = raiz.querySelector(`.vista[data-v="${ativo}"] i`);
-    const falta = Math.max(0, TROCA_MS - (Date.now() - ultimoMarco));
-    if (reduzMovimento()) { barra.style.transform = 'scaleX(1)'; return; } // sem movimento contínuo
-    progAnim = barra.animate([{ transform: `scaleX(${1 - falta / TROCA_MS})` }, { transform: 'scaleX(1)' }], { duration: falta, easing: 'linear', fill: 'both' });
-  }
-  function pararProgresso() { progAnim?.cancel(); }
-
-  function trocar() {
-    const de = layouts[ativo], para = ativo === 'A' ? 'B' : 'A';
-    ativo = para; marcarVista();
-    const L = layouts[para], reduz = reduzMovimento();
-    palco.classList.add('sem-anim');
-    render(para, ranking, { animar: false });
-    de.el.getAnimations().forEach(a => a.cancel());
-    de.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: UX_STATE, fill: 'forwards' }).finished.then(() => {
-      if (layouts[ativo] === de) return;
-      de.el.style.visibility = 'hidden';
-      de.itens.forEach(el => el.remove()); de.itens.clear(); // a vista escondida não fica no DOM
-    });
-    de.el.style.opacity = '0';
-    L.el.getAnimations().forEach(a => a.cancel());
-    L.el.style.opacity = '1'; L.el.style.visibility = 'visible';
-    const ordem = new Map(ranking.map((x, i) => [x.id, i]));
-    [...L.itens.values()].sort((a, b) => ordem.get(a.dataset.id) - ordem.get(b.dataset.id)).forEach((el, i) => {
-      const p = el._pos;
-      el.animate(reduz
-        ? [{ opacity: 0 }, { opacity: 1 }]
-        : [{ opacity: 0, transform: `translate(${p.x}px, ${p.y + 8}px)` }, { opacity: 1, transform: `translate(${p.x}px, ${p.y}px)` }],
-        { duration: 400, delay: 120 + i * 20, easing: UX_EASE, fill: 'backwards' });
-    });
-    requestAnimationFrame(() => requestAnimationFrame(() => palco.classList.remove('sem-anim')));
-  }
-
   temporizadores.push(setInterval(() => {
     relogio();
     const d = dayKey();
     if (d !== dia) {
       const mudouMes = monthKey() !== mes;
-      dia = d; mes = monthKey(); kpiAnt.mes = null;
-      if (mudouMes) sincronizar(false); else enfileirar({ k: 'sync', animar: false });
+      dia = d; mes = monthKey(); foco = null; novoLider = null;
+      plano = planoDeHoje(plano);
+      $('mes').textContent = monthName(mes);
+      if (mudouMes) sincronizar(true); else { recalcular(); redesenharSemEntrada(); }
     }
-    if (!ocupado && Date.now() - ultimoMarco >= TROCA_MS) { ultimoMarco = Date.now(); trocar(); iniciarProgresso(); }
   }, 1000));
   temporizadores.push(setInterval(() => sincronizar(false), 90e3));
   temporizadores.push(setInterval(() => sincronizar(true), 30 * 60e3));
 
-  // ---------- Arranque, ecrã inteiro, ecrã sempre ligado ----------
+  // ---------- Arranque, ecrã inteiro, ecrã ligado ----------
   let wakeLock = null;
   async function manterLigado() {
     try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch { /* sem suporte */ }
@@ -570,7 +463,7 @@ export async function montar(raiz, be) {
   $('arranque').addEventListener('click', () => {
     desbloquear(); ecraInteiro(); manterLigado();
     const a = $('arranque');
-    a.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: UX_STATE, fill: 'forwards' }).finished.then(() => a.remove());
+    a.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).finished.then(() => a.remove());
   });
   const btn = $('btnEcra');
   let esconder;
@@ -578,19 +471,19 @@ export async function montar(raiz, be) {
   btn.addEventListener('click', () => { desbloquear(); if (document.fullscreenElement) document.exitFullscreen(); else ecraInteiro(); });
   addEventListener('pointermove', mostrarBtn); addEventListener('pointerdown', mostrarBtn);
 
-  // ---------- Primeira pintura (sem animação) ----------
-  ranking = recalcular();
+  // ---------- Primeira pintura ----------
   $('mes').textContent = monthName(mes);
-  atualizarKPIs(false);
-  render('A', ranking, { animar: false });
-  marcarVista();
-  requestAnimationFrame(() => requestAnimationFrame(() => palco.classList.remove('sem-anim')));
-  iniciarProgresso();
+  recalcular();
+  for (const m of Object.values(vistoPorTela)) for (const x of ranking) m.set(x.id, x.total);
+  desenhar('ex');
+  agendar(DUR);
 
-  window.__ecra = { fila, estado: () => ({ ativo, ocupado, ranking }), trocar };
+  // Para testes e diagnóstico.
+  window.__ecra = { estado: () => ({ tela, ranking, fila: porCelebrar.length, foco: foco?.id }), avancar, ir: id => { desenhar(id); agendar(DUR); } };
 
   return {
     destruir() {
+      clearTimeout(timer); clearTimeout(avisoT);
       desligarChange(); desligarStatus();
       temporizadores.forEach(clearInterval);
       removeEventListener('resize', escalar);
