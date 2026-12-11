@@ -400,8 +400,9 @@ export async function montar(raiz, be) {
         aviso(`Resultado anulado${r.nome ? ` · ${r.nome}` : ''}`);
         redesenharSemEntrada();
       }
-    } else if (ev.tabela === 'jogadores' && ev.row) {
-      jogadores.set(ev.row.id, ev.row); recalcular(); redesenharSemEntrada();
+    } else if (ev.tabela === 'jogadores' && ev.row?.id) {
+      if (ev.tipo === 'DELETE') jogadores.delete(ev.row.id); else jogadores.set(ev.row.id, ev.row);
+      recalcular(); redesenharSemEntrada();
     } else if (ev.tabela === 'estado' && ev.row?.chave === CHAVE_TREINO) {
       plano = planoDeHoje(ev.row.valor);
       if (tela === 'ex') redesenharSemEntrada();

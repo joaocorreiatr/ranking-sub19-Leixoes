@@ -1,6 +1,6 @@
 // Service worker: permite reabrir a app sem rede (os dados vêm sempre da nuvem quando há ligação).
 // Estratégia "rede primeiro": as atualizações publicadas aparecem logo; sem rede usa a cópia guardada.
-const CACHE = 'rk-v4';
+const CACHE = 'rk-v5';
 const BASE = [
   './', './index.html', './manifest.webmanifest',
   './css/base.css', './css/ecra.css', './css/treinador.css',

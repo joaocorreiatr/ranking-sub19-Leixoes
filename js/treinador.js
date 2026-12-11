@@ -7,7 +7,7 @@ import { CHAVE_TREINO, planoDeHoje, grupos } from './plano.js';
 import { prepararFoto, nomeDoFicheiro } from './foto.js';
 import { dayKey, monthKey, prevMonthKey, monthName, esc, iniciais, nomeCurto, corAvatar, uuid, horaHM, reduzMovimento } from './util.js';
 
-const AUTH_KEY = 'rk-auth', OUTBOX_KEY = 'rk-outbox', PLANO_KEY = 'rk-plano', PONTOS_KEY = 'rk-pontos';
+const AUTH_KEY = 'rk-auth', OUTBOX_KEY = 'rk-outbox', PLANO_KEY = 'rk-plano', PONTOS_KEY = 'rk-pontos', ULTIMO_KEY = 'rk-ultimo-treino';
 const ANULAR_MS = 2 * 60e3;
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const EASE_FOLHA = 'cubic-bezier(0.32, 0.72, 0, 1)';
@@ -148,7 +148,12 @@ export async function montar(raiz, be) {
     // Plano: o do servidor, a não ser que este telemóvel tenha alterações por enviar.
     const local = JSON.parse(localStorage.getItem(PLANO_KEY) || 'null');
     let planoPendente = !!(local && local.pendente && local.plano?.dia === dayKey());
-    let plano = planoPendente ? planoDeHoje(local.plano) : planoDeHoje(await be.getEstado(CHAVE_TREINO).catch(() => local?.plano));
+    const estadoServ = planoPendente ? null : await be.getEstado(CHAVE_TREINO).catch(() => local?.plano);
+    let plano = planoPendente ? planoDeHoje(local.plano) : planoDeHoje(estadoServ);
+    // O último treino de outro dia, para se poder repetir os exercícios e as equipas.
+    const ultimoTreino = [estadoServ, local?.plano, JSON.parse(localStorage.getItem(ULTIMO_KEY) || 'null')]
+      .find(v => v && v.dia && v.dia !== dayKey() && v.exercicios?.length) || null;
+    const diaApp = dayKey();
     let ligado = true;
     let aba = 'treino';
     let pincel = CORES[0].id;
@@ -261,6 +266,7 @@ export async function montar(raiz, be) {
       plano.dia = dayKey();
       planoPendente = true;
       localStorage.setItem(PLANO_KEY, JSON.stringify({ plano, pendente: true }));
+      if (plano.exercicios.length) localStorage.setItem(ULTIMO_KEY, JSON.stringify(plano));
       mostrarRede();
       clearTimeout(planoT);
       planoT = setTimeout(enviar, 500);
@@ -278,7 +284,10 @@ export async function montar(raiz, be) {
         desenhar(); return;
       }
       if (ev.tabela === 'registos' && ev.row) { registos.set(ev.row.id, ev.row); if (aba === 'hoje' || aba === 'treino') desenhar(); }
-      if (ev.tabela === 'jogadores' && ev.row) { jogadores.set(ev.row.id, ev.row); if (aba !== 'mais') desenhar(); }
+      if (ev.tabela === 'jogadores' && ev.row?.id) {
+        if (ev.tipo === 'DELETE') jogadores.delete(ev.row.id); else jogadores.set(ev.row.id, ev.row);
+        if (aba !== 'mais' && !raiz.querySelector('.folha-fundo')) desenhar();
+      }
       if (ev.tabela === 'estado' && ev.row?.chave === CHAVE_TREINO && !planoPendente) {
         const atual = plano.atual;
         plano = planoDeHoje(ev.row.valor);
@@ -370,10 +379,16 @@ export async function montar(raiz, be) {
             <h2>Prepara o treino</h2>
             <p>Cria os exercícios de hoje e, em cada um, as equipas. Um exercício novo começa com as equipas do anterior.</p>
             <button class="btn prim grande" id="primeiroEx">${icon('somar', 20)}Criar o primeiro exercício</button>
+            ${ultimoTreino ? `<button class="btn grande" id="repetirTreino">${icon('copiar', 20)}Repetir treino de ${ultimoTreino.dia.slice(8, 10)}/${ultimoTreino.dia.slice(5, 7)}</button>
+            <p class="dica">${ultimoTreino.exercicios.length} ${ultimoTreino.exercicios.length === 1 ? 'exercício' : 'exercícios'}, com as mesmas equipas e pontos. Depois podes mudar o que quiseres.</p>` : ''}
           </section>` : `
           <section class="bloco cartao ex-ed">
             <div class="ex-ed-cab">
-              <span class="etq">Exercício ${idx + 1}</span>
+              <span class="ex-ed-ordem">
+                <button class="btn-ic" id="moverEsq" aria-label="Passar para antes" ${idx === 0 ? 'disabled' : ''}>‹</button>
+                <span class="etq">Exercício ${idx + 1}</span>
+                <button class="btn-ic" id="moverDir" aria-label="Passar para depois" ${idx === plano.exercicios.length - 1 ? 'disabled' : ''}>›</button>
+              </span>
               ${jaFeito ? '<span class="pill verde">Resultado registado</span>' : `<button class="btn-txt perigo" id="apagarEx">${icon('lixo', 18)}Apagar</button>`}
             </div>
             <input id="nomeEx" class="campo" list="exs" placeholder="Nome do exercício (opcional)" value="${esc(ex.nome)}" autocomplete="off" enterkeyhint="done" ${jaFeito ? 'disabled' : ''}>
@@ -418,8 +433,23 @@ export async function montar(raiz, be) {
       });
       $('novoEx').addEventListener('click', () => { novoExercicio(); desenhar(); rolarParaTab(); });
       $('primeiroEx')?.addEventListener('click', () => { novoExercicio(); desenhar(); });
+      $('repetirTreino')?.addEventListener('click', () => {
+        plano.exercicios = ultimoTreino.exercicios.map(e => ({ id: uuid(), nome: e.nome || '', pontos: e.pontos || pontosPadrao(), equipas: { ...(e.equipas || {}) }, registo: null }));
+        plano.atual = plano.exercicios[0].id; plano.fora = [];
+        Object.assign(res, novoResultado());
+        guardarPlano(); desenhar();
+        toast(`${plano.exercicios.length} exercícios copiados: confirma as equipas`, 'ok');
+      });
       if (!ex) return;
       rolarParaTab();
+      const mover = d => {
+        const l = plano.exercicios, j = idx + d;
+        if (j < 0 || j >= l.length) return;
+        [l[idx], l[j]] = [l[j], l[idx]];
+        guardarPlano(); desenhar();
+      };
+      $('moverEsq').addEventListener('click', () => mover(-1));
+      $('moverDir').addEventListener('click', () => mover(1));
       if (jaFeito) {
         $('anularRes')?.addEventListener('click', () => {
           if (confirm(`Anular o resultado do exercício ${idx + 1}? Os pontos são retirados.`)) anular(ex.registo);
@@ -695,26 +725,61 @@ export async function montar(raiz, be) {
         <form class="form" id="fj">
           <label class="foto-edit">
             <span id="prev">${fotoHTML(d.id ? d : { ...d, id: 'novo' }, 'av grande')}</span>
-            <span class="btn">${icon('camara', 18)}${d.foto ? 'Mudar foto' : 'Escolher foto'}</span>
+            <span class="btn" id="fFotoBtn">${icon('camara', 18)}${d.foto ? 'Mudar foto' : 'Escolher foto'}</span>
             <input type="file" accept="image/*" id="fFoto" hidden>
           </label>
+          <button type="button" class="btn-txt perigo" id="semFoto" ${d.foto ? '' : 'hidden'}>Remover foto</button>
           <label>Nome<input name="nome" required value="${esc(d.nome)}" autocomplete="off"></label>
           <label>Número (opcional)<input name="numero" inputmode="numeric" pattern="[0-9]*" value="${d.numero ?? ''}"></label>
           ${j ? `<label class="interruptor"><input type="checkbox" name="ativo" ${d.ativo ? 'checked' : ''}><span>Entra no ranking</span></label>` : ''}
           <p class="erro" id="erroJ" hidden></p>
           <button class="btn prim grande">Guardar</button>
+          ${j ? `<div class="zona-perigo">
+            <p class="dica">Se o jogador saiu do plantel, desliga “Entra no ranking”: o histórico fica intacto. Eliminar apaga o jogador de vez.</p>
+            <button type="button" class="btn perigo" id="eliminarJ">${icon('lixo', 18)}Eliminar jogador</button>
+          </div>` : ''}
         </form>`, (f, fechar) => {
+        const mostrarFoto = () => {
+          f.querySelector('#prev').innerHTML = fotoHTML({ ...d, id: d.id || 'novo' }, 'av grande');
+          f.querySelector('#semFoto').hidden = !d.foto;
+          f.querySelector('#fFotoBtn').lastChild.textContent = d.foto ? 'Mudar foto' : 'Escolher foto';
+        };
         f.querySelector('#fFoto').addEventListener('change', async e => {
           const file = e.target.files[0]; if (!file) return;
-          try { d.foto = await prepararFoto(file); f.querySelector('#prev').innerHTML = fotoHTML(d, 'av grande'); }
+          try { d.foto = await prepararFoto(file); mostrarFoto(); }
           catch { toast('Não foi possível ler a imagem.', 'erro'); }
+          e.target.value = '';
+        });
+        f.querySelector('#semFoto').addEventListener('click', () => { d.foto = null; mostrarFoto(); });
+        f.querySelector('#eliminarJ')?.addEventListener('click', async () => {
+          const rk = calcularRanking([...jogadores.values()], [...registos.values()]).find(x => x.id === j.id);
+          const aviso = rk && rk.total ? `\n\nTem ${rk.total} pontos este mês: deixam de contar no ranking e no histórico.` : '';
+          if (!confirm(`Eliminar ${j.nome} de vez?${aviso}\n\nIsto não se pode desfazer.`)) return;
+          try {
+            await be.eliminarJogador(auth, j.id);
+            jogadores.delete(j.id);
+            // Tira-o das equipas do treino de hoje.
+            let mudou = false;
+            for (const ex of plano.exercicios) if (ex.equipas[j.id]) { delete ex.equipas[j.id]; mudou = true; }
+            if ((plano.fora || []).includes(j.id)) { plano.fora = plano.fora.filter(x => x !== j.id); mudou = true; }
+            res.individuais.delete(j.id);
+            if (mudou) guardarPlano();
+            fechar(); toast(`${nomeCurto(j.nome)} eliminado`); desenhar();
+          } catch (err) {
+            const er = f.querySelector('#erroJ'); er.textContent = err.rede ? 'Sem ligação. Tenta de novo.' : err.message; er.hidden = false;
+          }
         });
         f.querySelector('#fj').addEventListener('submit', async e => {
           e.preventDefault();
           const fd = new FormData(e.target);
+          const nome = String(fd.get('nome')).replace(/\s+/g, ' ').trim();
+          const er = f.querySelector('#erroJ');
+          if (!nome) { er.textContent = 'Escreve o nome do jogador.'; er.hidden = false; return; }
+          const igual = [...jogadores.values()].find(x => x.id !== j?.id && norm(x.nome) === norm(nome));
+          if (igual && !confirm(`Já existe um jogador chamado “${igual.nome}”. Guardar na mesma?`)) return;
           const btn = e.target.querySelector('button.prim'); btn.disabled = true;
           try {
-            await guardarJ({ id: j?.id, nome: String(fd.get('nome')).trim(), numero: fd.get('numero') ? Number(fd.get('numero')) : null, foto: d.foto, ativo: j ? fd.get('ativo') === 'on' : true });
+            await guardarJ({ id: j?.id, nome, numero: fd.get('numero') ? Number(fd.get('numero')) : null, foto: d.foto, ativo: j ? fd.get('ativo') === 'on' : true });
             fechar(); toast('Guardado ✓', 'ok'); desenhar();
           } catch (err) {
             const er = f.querySelector('#erroJ'); er.textContent = err.rede ? 'Sem ligação. Tenta de novo.' : err.message; er.hidden = false; btn.disabled = false;
@@ -779,11 +844,15 @@ export async function montar(raiz, be) {
           <h2>Histórico</h2>
           <select id="mesH" class="campo">${Array.from({ length: 12 }, (_, i) => { let m = monthKey(); for (let k = 0; k < i; k++) m = prevMonthKey(m); return `<option value="${m}">${monthName(m)}</option>`; }).join('')}</select>
           <div id="hist"><p class="vazio">A carregar…</p></div>
+          <button class="btn" id="exportar" hidden>Exportar para Excel (CSV)</button>
         </section>
         <section class="bloco">
           <h2>Treinadores</h2>
-          <ul class="lista-simples">${treinadores.map(t => `<li>${esc(t.nome)}${t.id === auth.id ? ' <span class="pill">Tu</span>' : ''}</li>`).join('')}</ul>
-          <button class="btn" id="novoT">${icon('somar', 18)}Adicionar treinador</button>
+          <ul class="lista-simples">${treinadores.map(t => `<li><span class="ls-nome">${esc(t.nome)}</span>${t.id === auth.id ? '<span class="pill">Tu</span>' : treinadores.length > 1 ? `<button class="btn-txt perigo" data-remover="${t.id}">Remover</button>` : ''}</li>`).join('')}</ul>
+          <div class="botoes-linha">
+            <button class="btn" id="novoT">${icon('somar', 18)}Adicionar treinador</button>
+            <button class="btn" id="mudarPin">Mudar o meu PIN</button>
+          </div>
         </section>
         <section class="bloco">
           <h2>Aparelho</h2>
@@ -814,8 +883,10 @@ export async function montar(raiz, be) {
           const rs = mk === monthKey() ? [...registos.values()] : await be.getRegistosMeses([mk]);
           const todos = [...jogadores.values()].map(j => ({ ...j, ativo: true }));
           const rk = calcularRanking(todos, rs, { mes: mk, dia: '0000-00-00' }).filter(x => x.total > 0);
+          $('exportar').hidden = !rk.length;
+          $('exportar').onclick = () => exportarCSV(mk, rk);
           h.innerHTML = rk.length ? `<ol class="lista-pts">${rk.map(x => `<li><span class="lp-pos num-t">${x.pos}.º</span>${fotoHTML(jogadores.get(x.id), 'av mini')}<span class="lp-nome">${esc(x.nome)}</span><b class="num-t neutro">${x.total}</b><small>${x.vitorias} vit.</small></li>`).join('')}</ol>` : '<p class="vazio">Sem pontos neste mês.</p>';
-        } catch { h.innerHTML = '<p class="vazio">Sem ligação.</p>'; }
+        } catch { h.innerHTML = '<p class="vazio">Sem ligação.</p>'; $('exportar').hidden = true; }
       };
       $('mesH').addEventListener('change', carregarHist); carregarHist();
       $('novoT').addEventListener('click', () => folha(`
@@ -835,12 +906,57 @@ export async function montar(raiz, be) {
           } catch (err) { const er = f.querySelector('#erroT'); er.textContent = err.message; er.hidden = false; }
         });
       }));
+      conteudo.querySelectorAll('[data-remover]').forEach(b => b.addEventListener('click', async () => {
+        const t = treinadores.find(x => x.id === b.dataset.remover);
+        if (!t || !confirm(`Remover ${t.nome}? Deixa de conseguir entrar. Os resultados que registou ficam.`)) return;
+        try { await be.removerTreinador(auth, t.id); treinadores = await be.listarTreinadores(); toast(`${t.nome} removido`); desenhar(); }
+        catch (err) { toast(err.rede ? 'Sem ligação. Tenta de novo.' : err.message, 'erro'); }
+      }));
+      $('mudarPin').addEventListener('click', () => folha(`
+        <h2>Mudar o meu PIN</h2>
+        <form class="form" id="fp">
+          <label>PIN novo (4 a 6 números)<input name="pin" required inputmode="numeric" pattern="[0-9]{4,6}" type="password" autocomplete="new-password"></label>
+          <label>Repetir PIN novo<input name="pin2" required inputmode="numeric" pattern="[0-9]{4,6}" type="password" autocomplete="new-password"></label>
+          <p class="erro" id="erroP" hidden></p>
+          <button class="btn prim grande">Guardar PIN</button>
+        </form>`, (f, fechar) => {
+        f.querySelector('#fp').addEventListener('submit', async e => {
+          e.preventDefault();
+          const fd = new FormData(e.target), er = f.querySelector('#erroP');
+          const novo = String(fd.get('pin'));
+          if (novo !== String(fd.get('pin2'))) { er.textContent = 'Os PIN não coincidem.'; er.hidden = false; return; }
+          try {
+            await be.alterarPin(auth, novo);
+            auth.pin = novo; localStorage.setItem(AUTH_KEY, JSON.stringify(auth));
+            fechar(); toast('PIN alterado ✓', 'ok');
+          } catch (err) { er.textContent = err.rede ? 'Sem ligação. Tenta de novo.' : err.message; er.hidden = false; }
+        });
+      }));
       $('repor')?.addEventListener('click', () => {
         if (!confirm('Apagar os dados de demonstração e recomeçar?')) return;
-        be.repor(); [AUTH_KEY, OUTBOX_KEY, PLANO_KEY].forEach(k => localStorage.removeItem(k)); location.reload();
+        be.repor(); [AUTH_KEY, OUTBOX_KEY, PLANO_KEY, ULTIMO_KEY].forEach(k => localStorage.removeItem(k)); location.reload();
       });
       $('sair').addEventListener('click', () => { if (confirm('Terminar sessão neste aparelho?')) sair(); });
     }
+
+    function exportarCSV(mk, rk) {
+      // Ponto e vírgula + BOM: abre bem no Excel em português.
+      const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const linhas = [['Posição', 'Nome', 'Número', 'Pontos', 'Exercícios ganhos'].map(q).join(';'),
+        ...rk.map(x => [x.pos, x.nome, x.numero ?? '', x.total, x.vitorias].map(q).join(';'))];
+      const blob = new Blob(['\ufeff' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = `ranking-sub19-${mk}.csv`;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+
+    // Telemóvel aberto de um dia para o outro: recarrega para começar o treino novo.
+    const verDia = () => { if (dayKey() !== diaApp && !raiz.querySelector('.folha-fundo')) location.reload(); };
+    const aoVisivel = () => { if (document.visibilityState === 'visible') verDia(); };
+    document.addEventListener('visibilitychange', aoVisivel);
+    const tDia = setInterval(verDia, 60e3);
+    limpeza.push(() => { document.removeEventListener('visibilitychange', aoVisivel); clearInterval(tDia); });
 
     function sair() { localStorage.removeItem(AUTH_KEY); location.reload(); }
 

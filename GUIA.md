@@ -133,6 +133,19 @@ Quem ganhou o último exercício aparece com contorno verde nos ecrãs 2 e 3. Se
 - **Sem rede no telemóvel?** Resultados e alterações às equipas ficam guardados ("A enviar…") e seguem sozinhos quando a rede voltar.
 - **Sem rede no Surface?** Aparece "Sem ligação". Quando a rede volta, atualiza-se sozinho.
 
+## Gestão (telemóvel)
+
+- **Plantel → tocar num jogador:** mudar ou remover a foto, nome, número, "Entra no ranking" (desligar quando um jogador sai: o histórico fica) e **Eliminar jogador** (apaga de vez; os pontos dele deixam de contar).
+- **Treino:** setas ‹ › mudam a ordem dos exercícios; **Repetir treino de DD/MM** copia os exercícios e as equipas do último treino.
+- **Mais → Treinadores:** adicionar, remover e **Mudar o meu PIN**.
+- **Mais → Histórico → Exportar para Excel (CSV):** classificação do mês escolhido.
+
+### Ninguém sabe o PIN?
+No Supabase, abre o **SQL Editor** e corre (troca o nome e o PIN):
+```sql
+update treinadores set pin_hash = extensions.crypt('1234', extensions.gen_salt('bf')) where nome = 'Mister';
+```
+
 ## Emblema do clube (opcional)
 Guarda o emblema como `assets/emblema.png` (fundo transparente, ~256×256), carrega-o no GitHub e em `js/config.js` escreve `emblema: 'assets/emblema.png'`. Aparece no canto do ecrã. Sem ele, é usado um ícone genérico.
 

@@ -88,7 +88,7 @@ returns uuid language plpgsql security definer set search_path = public, extensi
 declare v uuid;
 begin
   if exists (select 1 from treinadores) then raise exception 'Já existe um treinador.'; end if;
-  if length(p_pin) < 4 then raise exception 'O PIN tem de ter pelo menos 4 dígitos.'; end if;
+  if p_pin !~ '^[0-9]{4,6}$' then raise exception 'O PIN tem de ter 4 a 6 números.'; end if;
   insert into treinadores (nome, pin_hash) values (p_nome, crypt(p_pin, gen_salt('bf'))) returning id into v;
   return v;
 end $$;
@@ -102,7 +102,7 @@ returns uuid language plpgsql security definer set search_path = public, extensi
 declare v uuid;
 begin
   perform _verificar_pin(p_t, p_pin);
-  if length(p_novo_pin) < 4 then raise exception 'O PIN tem de ter pelo menos 4 dígitos.'; end if;
+  if p_novo_pin !~ '^[0-9]{4,6}$' then raise exception 'O PIN tem de ter 4 a 6 números.'; end if;
   insert into treinadores (nome, pin_hash) values (p_nome, crypt(p_novo_pin, gen_salt('bf'))) returning id into v;
   return v;
 end $$;
@@ -149,6 +149,7 @@ returns public.jogadores language plpgsql security definer set search_path = pub
 declare v public.jogadores;
 begin
   perform _verificar_pin(p_t, p_pin);
+  if coalesce(trim(p_nome), '') = '' then raise exception 'O nome não pode ficar vazio.'; end if;
   if p_id is null then
     insert into jogadores (nome, numero, foto, ativo) values (trim(p_nome), p_numero, p_foto, coalesce(p_ativo, true))
     returning * into v;
@@ -158,6 +159,34 @@ begin
   end if;
   return v;
 end $$;
+
+create or replace function public.eliminar_jogador(p_t uuid, p_pin text, p_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  perform _verificar_pin(p_t, p_pin);
+  delete from jogadores where id = p_id;
+  -- Os registos antigos ficam (auditoria); as entradas deste jogador deixam de contar no ranking.
+end $$;
+
+create or replace function public.alterar_pin(p_t uuid, p_pin text, p_novo_pin text)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform _verificar_pin(p_t, p_pin);
+  if p_novo_pin !~ '^[0-9]{4,6}$' then raise exception 'O PIN tem de ter 4 a 6 números.'; end if;
+  update treinadores set pin_hash = crypt(p_novo_pin, gen_salt('bf')) where id = p_t;
+end $$;
+
+create or replace function public.remover_treinador(p_t uuid, p_pin text, p_alvo uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  perform _verificar_pin(p_t, p_pin);
+  if p_alvo = p_t then raise exception 'Não podes remover-te a ti próprio.'; end if;
+  if (select count(*) from treinadores where ativo) <= 1 then raise exception 'Tem de ficar pelo menos um treinador.'; end if;
+  update treinadores set ativo = false where id = p_alvo; -- desativado (os registos dele mantêm o nome)
+end $$;
+
+-- Recuperação (só no SQL Editor do Supabase, se ninguém souber o PIN):
+--   update treinadores set pin_hash = extensions.crypt('1234', extensions.gen_salt('bf')) where nome = 'NOME';
 
 -- ---------- Tempo real ----------
 do $$

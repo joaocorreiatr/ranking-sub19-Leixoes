@@ -41,7 +41,8 @@ export class SupabaseBackend {
   #ligar() {
     if (this.canal) { this.sb.removeChannel(this.canal); this.canal = null; }
     const emit = tabela => p => {
-      for (const cb of this.cbs) cb({ tabela, tipo: p.eventType, row: p.new });
+      // Num DELETE só vem a chave primária, em p.old.
+      for (const cb of this.cbs) cb({ tabela, tipo: p.eventType, row: p.eventType === 'DELETE' ? p.old : p.new });
     };
     this.canal = this.sb.channel('ranking')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'registos' }, emit('registos'))
@@ -89,6 +90,9 @@ export class SupabaseBackend {
   registar(auth, r) {
     return this.#rpc('registar', { p_t: auth.id, p_pin: auth.pin, p_id: r.id, p_tipo: r.tipo, p_nome: r.nome || null, p_entradas: r.entradas, p_criado_em: r.criado_em });
   }
+  eliminarJogador(auth, id) { return this.#rpc('eliminar_jogador', { p_t: auth.id, p_pin: auth.pin, p_id: id }); }
+  alterarPin(auth, novo) { return this.#rpc('alterar_pin', { p_t: auth.id, p_pin: auth.pin, p_novo_pin: novo }); }
+  removerTreinador(auth, alvo) { return this.#rpc('remover_treinador', { p_t: auth.id, p_pin: auth.pin, p_alvo: alvo }); }
   anular(auth, id) { return this.#rpc('anular', { p_t: auth.id, p_pin: auth.pin, p_id: id }); }
   setEstado(auth, chave, valor) { return this.#rpc('set_estado', { p_t: auth.id, p_pin: auth.pin, p_chave: chave, p_valor: valor }); }
   guardarJogador(auth, j) {

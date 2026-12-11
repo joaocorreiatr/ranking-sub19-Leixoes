@@ -250,3 +250,22 @@ code { font-size: 13px; background: var(--papel-2); padding: 1px 5px; border-rad
   .btn, .teclado button, .stepper button, .eq { transition: none; }
   .btn.troca .lbl { transition: opacity 200ms linear; transform: none !important; }
 }
+
+/* ---- Reordenar exercícios ---- */
+.ex-ed-ordem { display: inline-flex; align-items: center; gap: 4px; }
+.btn-ic { width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 10px; background: var(--papel); font-size: 24px; font-weight: 800; line-height: 1; color: var(--tinta); cursor: pointer; }
+.btn-ic:disabled { opacity: 0.3; cursor: default; }
+.btn-ic:not(:disabled):active { background: var(--papel-2); }
+
+/* ---- Repetir treino ---- */
+.vazio-grande .btn + .btn { margin-top: 8px; }
+
+/* ---- Editar jogador ---- */
+#semFoto { justify-self: start; margin-top: -6px; }
+.zona-perigo { display: grid; gap: 4px; margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--linha-2); }
+.zona-perigo .btn { justify-self: start; }
+
+/* ---- Treinadores ---- */
+.ls-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lista-simples + .botoes-linha { margin-top: 10px; }
+#exportar { margin-top: 10px; }

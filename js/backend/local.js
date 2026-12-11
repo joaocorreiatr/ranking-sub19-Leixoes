@@ -76,11 +76,13 @@ export class LocalBackend {
   async listarTreinadores() { return this.#db().treinadores.filter(t => t.ativo).map(({ id, nome }) => ({ id, nome })); }
   async criarPrimeiroTreinador(nome, pin) {
     const db = this.#db(); if (db.treinadores.length) throw new Error('Já existe um treinador.');
+    if (!/^[0-9]{4,6}$/.test(pin)) throw new Error('O PIN tem de ter 4 a 6 números.');
     const t = { id: uuid(), nome, pin, ativo: true }; db.treinadores.push(t); this.#save(db); return t.id;
   }
   async login(id, pin) { await this.#lat(); this.#auth(this.#db(), { id, pin }); return true; }
   async criarTreinador(auth, nome, pin) {
     const db = this.#db(); this.#auth(db, auth);
+    if (!/^[0-9]{4,6}$/.test(pin)) throw new Error('O PIN tem de ter 4 a 6 números.');
     db.treinadores.push({ id: uuid(), nome, pin, ativo: true }); this.#save(db);
   }
   async getJogadores() { return this.#db().jogadores; }
@@ -118,12 +120,29 @@ export class LocalBackend {
   }
   async guardarJogador(auth, j) {
     const db = this.#db(); this.#auth(db, auth);
+    if (!String(j.nome || '').trim()) throw new Error('O nome não pode ficar vazio.');
+    j = { ...j, nome: String(j.nome).trim() };
     let row;
     if (j.id) { row = db.jogadores.find(x => x.id === j.id); Object.assign(row, j); }
     else { row = { ...j, id: uuid(), ativo: j.ativo ?? true }; db.jogadores.push(row); }
     this.#save(db);
     this.#emit({ tabela: 'jogadores', tipo: j.id ? 'UPDATE' : 'INSERT', row });
     return row;
+  }
+  async eliminarJogador(auth, id) {
+    const db = this.#db(); this.#auth(db, auth);
+    db.jogadores = db.jogadores.filter(j => j.id !== id); this.#save(db);
+    this.#emit({ tabela: 'jogadores', tipo: 'DELETE', row: { id } });
+  }
+  async alterarPin(auth, novo) {
+    if (!/^[0-9]{4,6}$/.test(novo)) throw new Error('O PIN tem de ter 4 a 6 números.');
+    const db = this.#db(); const t = this.#auth(db, auth); t.pin = novo; this.#save(db);
+  }
+  async removerTreinador(auth, alvo) {
+    const db = this.#db(); const t = this.#auth(db, auth);
+    if (alvo === t.id) throw new Error('Não podes remover-te a ti próprio.');
+    if (db.treinadores.filter(x => x.ativo).length <= 1) throw new Error('Tem de ficar pelo menos um treinador.');
+    const x = db.treinadores.find(x => x.id === alvo); if (x) x.ativo = false; this.#save(db);
   }
   /** Só na demo: apagar dados e voltar ao início. */
   repor() { localStorage.removeItem(KEY); }
