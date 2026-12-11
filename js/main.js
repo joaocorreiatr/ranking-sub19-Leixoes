@@ -45,7 +45,31 @@ async function rota() {
       console.error(e);
       app.innerHTML = `<div class="a-carregar erro">Não foi possível arrancar: ${String(e.message || e)}<br><button onclick="location.reload()">Tentar de novo</button></div>`;
     }
+  } else if (/^proposta-[abc](\/|$)/.test(h)) {
+    // Propostas de UI (não substituem nada; não mudam o modo guardado deste aparelho).
+    const [base, ...resto] = h.split('/');
+    const letra = base.slice(-1);
+    try {
+      const be = await backend();
+      await carregarCss(`css/propostas/${letra}.css`);
+      const mod = await import(`./propostas/${letra}.js`);
+      atual = await mod.montar(app, be, resto);
+    } catch (e) {
+      console.error(e);
+      app.className = ''; app.innerHTML = `<div class="a-carregar erro">Não foi possível abrir a proposta: ${String(e.message || e)}</div>`;
+    }
   } else escolher();
+}
+
+function carregarCss(href) {
+  document.querySelectorAll('link[data-proposta]').forEach(l => { if (l.getAttribute('href') !== href) l.remove(); });
+  if (document.querySelector(`link[href="${href}"]`)) return Promise.resolve();
+  return new Promise(res => {
+    const l = document.createElement('link');
+    l.rel = 'stylesheet'; l.href = href; l.dataset.proposta = '';
+    l.onload = l.onerror = () => res();
+    document.head.append(l);
+  });
 }
 
 window.addEventListener('hashchange', rota);

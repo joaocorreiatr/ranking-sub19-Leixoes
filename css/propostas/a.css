@@ -1,0 +1,121 @@
+/* PROPOSTA A · Caderneta — papel branco, cromos de moldura preta, faixa vermelha. */
+@font-face { font-family: "Big Shoulders Display"; src: url("../../fonts/propostas/big-shoulders.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible"; src: url("../../fonts/propostas/atkinson-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible"; src: url("../../fonts/propostas/atkinson-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+.pp-a-body { background: #fff; margin: 0; }
+.pp-a {
+  --papel: #fff; --tinta: #111; --vermelho: #c8102e; --ranhura: #b9bdc4; --cinza: #575c63;
+  --titulo: "Big Shoulders Display", "Arial Narrow", sans-serif;
+  --texto: "Atkinson Hyperlegible", "Trebuchet MS", sans-serif;
+  color: var(--tinta); background: var(--papel); font-family: var(--texto); font-size: 16px; line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+.pp-a *, .pp-a *::before, .pp-a *::after { box-sizing: border-box; }
+.pp-a :where(h1, h2, p, ol, ul, dl, dd, figure) { margin: 0; padding: 0; }
+.pp-a :where(ol, ul) { list-style: none; }
+.pp-a a:focus-visible { outline: 3px solid var(--vermelho); outline-offset: 3px; }
+
+.ca { min-height: 100vh; }
+.ca-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 14px max(16px, calc((100% - 1000px) / 2)) 12px; background: var(--vermelho); color: #fff; }
+.ca-marca { font: 800 30px/1 var(--titulo); }
+.ca-clube { font-size: 14px; }
+
+/* Separadores de página: um por mês, numerados pela ordem da época */
+.ca-paginas { display: flex; gap: 2px; overflow-x: auto; padding: 0 max(16px, calc((100% - 1000px) / 2)); border-bottom: 3px solid var(--tinta); scrollbar-width: none; }
+.ca-paginas::-webkit-scrollbar { display: none; }
+.ca-paginas a { flex: none; display: flex; align-items: center; gap: 5px; min-height: 48px; padding: 0 8px; color: var(--tinta); font-weight: 700; text-decoration: none; }
+.ca-pn { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border: 2px solid currentColor; font: 800 14px/1 var(--titulo); font-variant-numeric: tabular-nums; }
+.ca-paginas a[aria-current="page"] { background: var(--tinta); color: #fff; }
+
+.ca-folha { max-width: 1000px; margin: 0 auto; padding: 22px 16px 32px; }
+.ca-cab h1, .ca-jog-txt h1 { font: 800 40px/1 var(--titulo); }
+.ca-cab p { margin-top: 6px; color: var(--cinza); }
+
+/* Cromo: cantos retos, moldura preta, margem branca de corte, sem sombra */
+.ca-cromo { position: relative; display: flex; flex-direction: column; padding: 5px; border: 3px solid var(--tinta); background: var(--papel); color: var(--tinta); text-decoration: none; }
+.ca-ft { display: block; aspect-ratio: 4 / 5; overflow: hidden; background: #e9eaec; }
+.ca-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* Sem foto: o espaço da fotografia por tirar, em cinzento (as cores de avatar fugiam à paleta) */
+.pp-a .sem-foto { display: grid; place-items: center; width: 100%; height: 100%; background: #dcdfe3; color: #4a4f56; font: 800 34px/1 var(--titulo); }
+.ca-pos { position: absolute; z-index: 2; top: -3px; left: -3px; display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 6px; background: var(--tinta); color: #fff; font: 800 20px/1 var(--titulo); font-variant-numeric: tabular-nums; }
+.ca-faixa { display: grid; gap: 1px; margin-top: 5px; padding: 5px 6px 6px; background: var(--vermelho); color: #fff; }
+.ca-nome { font: 800 17px/1.05 var(--titulo); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ca-pts { font-size: 13px; font-variant-numeric: tabular-nums; }
+.ca-pts b { font: 800 19px/1 var(--titulo); }
+@media (hover: hover) and (pointer: fine) {
+  .ca-grelha .ca-cromo:hover, .ca-colecao .ca-mini:hover { border-color: var(--vermelho); }
+}
+
+/* Melhor do mês: o único cromo metalizado */
+.ca-mes { margin-top: 22px; }
+.ca-mes-t { margin-bottom: 8px; font-weight: 700; font-size: 17px; }
+.ca-cromo-mes { width: 100%; max-width: 250px; padding: 8px; background: linear-gradient(135deg, #c9ced6 0%, #f4f6f8 38%, #b7bdc6 62%, #eef1f4 100%); touch-action: pan-y; }
+.ca-folha-brilho { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(circle at var(--mx, -20%) var(--my, -20%), rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 42%); mix-blend-mode: screen; }
+.ca-cromo-mes .ca-pos { min-width: 40px; height: 40px; font-size: 28px; }
+.ca-cromo-mes .ca-faixa { margin-top: 8px; padding: 8px 10px 9px; }
+.ca-cromo-mes .ca-nome { font-size: 30px; white-space: normal; }
+.ca-cromo-mes .ca-pts { font-size: 15px; }
+.ca-cromo-mes .ca-pts b { font-size: 32px; }
+.ca-extra { padding: 7px 2px 0; font-size: 14px; color: #2b2e33; }
+
+.ca-grelha { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 10px; margin-top: 22px; }
+.ca-sec { margin-top: 34px; font: 800 28px/1.05 var(--titulo); }
+.ca-sec-sub { margin-top: 2px; color: var(--cinza); }
+.ca-por-colar { margin-top: 14px; }
+.ca-ranhura { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 100%; aspect-ratio: 0.66; padding: 6px; border: 2px dashed var(--ranhura); color: var(--cinza); text-decoration: none; text-align: center; }
+.ca-num { font: 800 38px/1 var(--titulo); color: #8d939b; font-variant-numeric: tabular-nums; }
+.ca-rnome { font-size: 13px; line-height: 1.2; }
+.ca-vazia { margin-top: 26px; padding: 26px 16px; border: 2px dashed var(--ranhura); text-align: center; color: var(--cinza); }
+.ca-nota { max-width: 1000px; margin: 0 auto; padding: 0 16px 28px; font-size: 14px; color: var(--cinza); }
+
+/* Página do jogador */
+.ca-voltar { display: inline-flex; align-items: center; min-height: 44px; color: var(--tinta); font-weight: 700; }
+.ca-jog { display: grid; gap: 20px; margin-top: 10px; }
+.ca-mes-dados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; margin-top: 16px; }
+.ca-mes-dados dt { font-size: 14px; color: var(--cinza); }
+.ca-mes-dados dd { font: 800 26px/1.05 var(--titulo); font-variant-numeric: tabular-nums; }
+.ca-cromo-grande { width: 100%; max-width: 230px; }
+.ca-cromo-grande .ca-pos { min-width: 40px; height: 40px; font-size: 28px; }
+.ca-cromo-grande .ca-nome { font-size: 24px; white-space: normal; }
+.ca-dados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; margin-top: 14px; }
+.ca-dados dt { font-size: 14px; color: var(--cinza); }
+.ca-dados dd { font: 800 28px/1.05 var(--titulo); font-variant-numeric: tabular-nums; }
+
+.ca-colecao { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; margin-top: 14px; }
+.ca-colecao li { display: grid; gap: 6px; }
+.ca-mini { position: relative; display: block; padding: 3px; border: 2px solid var(--tinta); color: var(--tinta); text-decoration: none; }
+.ca-mini .ca-pos { min-width: 26px; height: 26px; font-size: 17px; top: -2px; left: -2px; }
+.ca-mini-pts { position: absolute; right: 3px; bottom: 3px; padding: 2px 6px; background: var(--vermelho); color: #fff; font: 800 17px/1 var(--titulo); font-variant-numeric: tabular-nums; }
+.ca-mini-vazio { aspect-ratio: 4 / 5.2; min-height: 0; }
+.ca-mini-mes { text-align: center; font-size: 14px; }
+.ca-mini-mes.ca-atual { font-weight: 700; text-decoration: underline 2px var(--vermelho); text-underline-offset: 4px; }
+
+.ca-tabela { width: 100%; margin-top: 30px; border-collapse: collapse; }
+.ca-tabela td:nth-child(n + 3) { font-variant-numeric: tabular-nums; }
+.ca-tabela caption { padding-bottom: 8px; text-align: left; font: 800 28px/1 var(--titulo); }
+.ca-tabela th, .ca-tabela td { padding: 11px 8px; border-bottom: 1px solid #e3e3e3; text-align: right; }
+.ca-tabela :is(thead th:first-child, tbody th, tfoot th) { text-align: left; }
+.ca-tabela thead th { font-size: 14px; font-weight: 700; color: var(--cinza); border-bottom: 2px solid var(--tinta); }
+.ca-tabela tbody th { font-weight: 400; }
+.ca-tabela tr.ca-atual > * { font-weight: 700; background: #f4f4f5; }
+.ca-tabela tfoot > tr > * { border-top: 2px solid var(--tinta); border-bottom: 0; font-weight: 700; }
+
+@media (min-width: 720px) {
+  .ca-folha { padding: 30px 24px 40px; }
+  .ca-cab h1, .ca-jog-txt h1 { font-size: 52px; }
+  .ca-grelha { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 20px 14px; }
+  .ca-mes { display: grid; grid-template-columns: 270px minmax(0, 420px); align-items: end; gap: 0 28px; }
+  .ca-mes-dados { margin: 0 0 8px; }
+  .ca-mes + .ca-grelha { margin-top: 34px; }
+  .ca-mes-t { grid-column: 1 / -1; }
+  .ca-cromo-mes { max-width: 270px; }
+  .ca-jog { grid-template-columns: 250px 1fr; align-items: start; gap: 32px; }
+  .ca-cromo-grande { max-width: 250px; }
+  .ca-dados { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ca-colecao { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .ca-tabela { max-width: 640px; }
+}
+
+/* Nos cromos pequenos o nome ocupa duas linhas (como nos cromos a sério) em vez de ser cortado */
+.ca-grelha .ca-nome { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.1em; font-size: 16px; overflow-wrap: anywhere; }

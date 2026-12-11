@@ -1,0 +1,96 @@
+/* PROPOSTA B · Marcador — placard de LED (só o placard é escuro) sobre uma tabela de liga branca. */
+@font-face { font-family: "Doto"; src: url("../../fonts/propostas/doto.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("../../fonts/propostas/barlow-sc-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("../../fonts/propostas/barlow-sc-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("../../fonts/propostas/barlow-sc-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+.pp-b-body { background: #fff; margin: 0; }
+.pp-b {
+  --painel: #0b0b0b; --led: #ff2a2a; --led-off: #2b1515; --papel: #fff; --tinta: #111; --linha: #e3e3e3; --cinza: #5a5e64; --vermelho: #c8102e;
+  --led-f: "Doto", ui-monospace, monospace;
+  --texto: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  color: var(--tinta); background: var(--papel); font-family: var(--texto); font-size: 17px; line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+.pp-b *, .pp-b *::before, .pp-b *::after { box-sizing: border-box; }
+.pp-b :where(h1, h2, p, ol, ul, figure) { margin: 0; padding: 0; }
+.pp-b :where(ol, ul) { list-style: none; }
+.pp-b a:focus-visible { outline: 3px solid var(--vermelho); outline-offset: 2px; }
+.mb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---- O placard ---- */
+.mb-placard { background: var(--painel); padding: 14px 12px 16px; border-bottom: 6px solid var(--vermelho); }
+.mb-ecra {
+  max-width: 720px; margin: 0 auto; padding: 10px 12px;
+  /* grelha de LED apagados */
+  background-color: #120909;
+  background-image: radial-gradient(circle, var(--led-off) 1.6px, transparent 1.9px);
+  background-size: 6px 6px;
+  border: 2px solid #222;
+}
+.mb-l { display: grid; grid-template-columns: 2.2ch minmax(0, 1fr) auto; gap: 1ch; align-items: baseline; font: 700 clamp(26px, 7.6vw, 46px)/1.25 var(--led-f); color: var(--led); text-shadow: 0 0 6px rgb(255 42 42 / 0.55); font-variant-numeric: tabular-nums; }
+.mb-b { white-space: nowrap; overflow: hidden; }
+.mb-c { text-align: right; min-width: 2ch; }
+.mb-cab { font-size: clamp(18px, 5vw, 28px); color: #ffd2d2; text-shadow: 0 0 5px rgb(255 120 120 / 0.5); padding-bottom: 4px; margin-bottom: 4px; border-bottom: 2px dotted var(--led-off); }
+
+/* ---- Corpo ---- */
+.mb-corpo { max-width: 760px; margin: 0 auto; padding: 20px 16px 28px; }
+.mb-corpo h1 { font-size: 34px; font-weight: 700; line-height: 1.05; }
+.mb-corpo h2 { margin-top: 30px; font-size: 26px; font-weight: 700; }
+.mb-sub { margin-top: 4px; color: var(--cinza); }
+
+/* Meses, com o vencedor de cada um */
+.mb-meses { display: flex; gap: 6px; overflow-x: auto; margin: 16px -16px 0; padding: 2px 16px 6px; scrollbar-width: none; }
+.mb-meses::-webkit-scrollbar { display: none; }
+.mb-meses a { flex: none; display: grid; justify-items: center; gap: 1px; min-width: 62px; min-height: 56px; padding: 7px 8px; border: 2px solid var(--tinta); color: var(--tinta); text-decoration: none; }
+.mb-m { font-weight: 700; font-size: 17px; line-height: 1.1; }
+.mb-v { font-size: 13px; color: var(--cinza); font-variant-numeric: tabular-nums; }
+.mb-meses a[aria-current="page"] { background: var(--tinta); color: #fff; }
+.mb-meses a[aria-current="page"] .mb-v { color: #d6d6d6; }
+
+/* Tabela de liga */
+.mb-tabela { width: 100%; margin-top: 16px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.mb-tabela th, .mb-tabela td { padding: 0 6px; height: 52px; border-bottom: 1px solid var(--linha); text-align: right; }
+.mb-tabela thead th { height: 36px; font-size: 14px; font-weight: 600; color: var(--cinza); border-bottom: 2px solid var(--tinta); }
+.mb-tabela .mb-tj { text-align: left; font-weight: 400; width: 100%; }
+.mb-tp { width: 44px; text-align: left !important; font-weight: 700; }
+.mb-te { width: 48px; color: var(--cinza); }
+.mb-tt { width: 56px; font-weight: 700; font-size: 20px; }
+.mb-tabela tbody tr.mb-top .mb-tp { color: var(--vermelho); }
+.mb-tabela tbody tr.mb-corte > * { border-bottom: 2px solid var(--tinta); }
+.mb-tabela tr.mb-zero td, .mb-tabela tr.mb-zero th { color: var(--cinza); }
+.mb-tabela .mb-tj a { display: flex; align-items: center; gap: 10px; min-height: 52px; color: inherit; text-decoration: none; font-weight: 600; }
+.mb-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-ft { flex: none; width: 34px; height: 34px; overflow: hidden; border-radius: 50%; background: #e6e6e6; }
+.mb-ft.mb-grande { width: 84px; height: 84px; }
+.mb-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pp-b .sem-foto { display: grid; place-items: center; width: 100%; height: 100%; background: #e6e6e6; color: #44484e; font-weight: 700; font-size: 13px; }
+.mb-ft.mb-grande .sem-foto { font-size: 30px; }
+@media (hover: hover) and (pointer: fine) { .mb-tabela tbody tr:hover > * { background: #f6f6f6; } }
+.mb-legenda { margin-top: 10px; font-size: 14px; color: var(--cinza); }
+.mb-tabela tr.mb-atual > * { font-weight: 700; background: #f3f3f3; }
+.mb-tabela tfoot > tr > * { border-top: 2px solid var(--tinta); border-bottom: 0; font-weight: 700; }
+.mb-meses-t .mb-tj { width: auto; }
+
+/* Página do jogador */
+.mb-voltar { display: inline-flex; align-items: center; min-height: 44px; color: var(--tinta); font-weight: 700; }
+.mb-jog { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
+.mb-forma { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.mb-forma li { display: grid; justify-items: center; gap: 4px; }
+.mb-forma a { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border: 2px solid var(--tinta); color: var(--tinta); text-decoration: none; font-variant-numeric: tabular-nums; }
+.mb-forma b { font-size: 24px; }
+.mb-forma a.mb-pod { background: var(--tinta); color: #fff; }
+.mb-forma a.mb-semp { border-style: dashed; border-color: #9ba0a6; color: var(--cinza); }
+.mb-forma a.mb-atual { outline: 3px solid var(--vermelho); outline-offset: 2px; }
+.mb-forma span { font-size: 14px; color: var(--cinza); }
+.mb-nota { max-width: 760px; margin: 0 auto; padding: 0 16px 28px; font-size: 14px; color: var(--cinza); }
+
+@media (min-width: 720px) {
+  .mb-placard { padding: 22px 24px 24px; }
+  .mb-l { font-size: 46px; }
+  .mb-cab { font-size: 28px; }
+  .mb-corpo { padding: 28px 24px 36px; }
+  .mb-corpo h1 { font-size: 44px; }
+  .mb-meses { margin: 18px 0 0; padding: 2px 0 6px; }
+  .mb-forma { max-width: 480px; }
+}

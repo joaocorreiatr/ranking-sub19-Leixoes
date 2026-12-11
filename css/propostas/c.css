@@ -1,0 +1,117 @@
+/* PROPOSTA C · Relvado — linhas do campo a preto sobre branco; só o 1.º a vermelho.
+   Geometria: as caixas (campo, grande área, pequena área) têm recuos diferentes, mas cada
+   linha compensa com o seu padding, para as colunas de números ficarem sempre alinhadas. */
+@font-face { font-family: "Schibsted Grotesk"; src: url("../../fonts/propostas/schibsted.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+
+.pp-c-body { background: #fff; margin: 0; }
+.pp-c {
+  --branco: #fff; --cal: #111; --vermelho: #c8102e; --cinza: #62676e; --zona: #f1f2f4;
+  --f: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --lin: 2px;            /* espessura das linhas do campo */
+  --c: 20px;             /* margem do conteúdo a partir da linha lateral */
+  --ga: 7px;             /* recuo da grande área */
+  --pa: 14px;            /* recuo da pequena área */
+  color: var(--cal); background: var(--branco); font-family: var(--f); font-size: 16px; line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+.pp-c *, .pp-c *::before, .pp-c *::after { box-sizing: border-box; }
+.pp-c :where(h1, h2, p, ol, ul, figure) { margin: 0; padding: 0; }
+.pp-c :where(ol, ul) { list-style: none; }
+.pp-c a:focus-visible { outline: 3px solid var(--vermelho); outline-offset: 2px; }
+
+.rv-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px max(16px, calc((100% - 720px) / 2)); border-bottom: var(--lin) solid var(--cal); }
+.rv-marca { font-weight: 800; font-size: 19px; }
+.rv-marca span { font-weight: 400; color: var(--cinza); margin-left: 6px; }
+.rv-mes { display: flex; align-items: center; gap: 8px; }
+.rv-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: var(--lin) solid var(--cal); color: var(--cal); font-weight: 700; font-size: 14px; text-decoration: none; }
+.rv-btn[aria-disabled="true"] { border-color: #c9ccd0; color: #8a8f96; }
+.rv-mes-atual { min-width: 82px; text-align: center; font-weight: 800; }
+@media (hover: hover) and (pointer: fine) { a.rv-btn:hover { background: var(--cal); color: #fff; } }
+
+.rv-corpo { max-width: 720px; margin: 0 auto; padding: 22px 16px 32px; }
+.rv-corpo h1 { font-size: 32px; font-weight: 800; line-height: 1.08; letter-spacing: -0.01em; }
+.rv-corpo h2 { margin-top: 30px; font-size: 22px; font-weight: 800; }
+.rv-sub { margin-top: 4px; color: var(--cinza); }
+.rv-vazio { margin-top: 20px; padding: 24px; border: var(--lin) dashed #b5b9be; color: var(--cinza); text-align: center; }
+
+/* ---- Cabeçalho das colunas (alinhado com as linhas do campo) ---- */
+.rv-cab { display: grid; grid-template-columns: 26px minmax(0, 1fr) 26px 40px; gap: 8px; margin-top: 18px; padding: 0 var(--c) 6px; font-size: 13px; color: var(--cinza); }
+.rv-cab span:nth-child(n + 3) { text-align: right; }
+
+/* ---- O campo ---- */
+.rv-campo { position: relative; margin-top: 10px; border: var(--lin) solid var(--cal); }
+.rv-campo > .rv-solta:last-of-type { padding-bottom: 6px; }
+.rv-baliza { position: absolute; left: 36%; right: 36%; top: -10px; height: 10px; border: var(--lin) solid var(--cal); border-bottom: 0; }
+.rv-baliza-baixo { top: auto; bottom: -10px; border-bottom: var(--lin) solid var(--cal); border-top: 0; }
+.rv-area { position: relative; margin: 0 var(--ga); border: var(--lin) solid var(--cal); border-top: 0; background: var(--zona); padding-bottom: 18px; }
+.rv-area-baixo { border-top: var(--lin) solid var(--cal); border-bottom: 0; padding: 18px 0 0; margin-top: 0; background: none; }
+.rv-pequena { margin: 0 calc(var(--pa) - var(--ga) - var(--lin)); border: var(--lin) solid var(--cal); border-top: 0; background: var(--branco); }
+.rv-penalti { position: absolute; left: 50%; bottom: 7px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--cal); }
+.rv-meialua { display: block; width: 92px; height: 16px; margin: 0 auto; border: var(--lin) solid var(--cal); border-top: 0; border-radius: 0 0 46px 46px; }
+.rv-meialua-baixo { border: var(--lin) solid var(--cal); border-bottom: 0; border-radius: 46px 46px 0 0; margin-top: 8px; }
+.rv-meio { position: relative; height: 64px; }
+.rv-meio::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: var(--lin) solid var(--cal); }
+.rv-circulo { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border: var(--lin) solid var(--cal); border-radius: 50%; background: transparent; }
+
+/* Linhas da classificação: o padding compensa o recuo de cada caixa */
+.rv-l { display: grid; grid-template-columns: 26px minmax(0, 1fr) 26px 40px; gap: 8px; align-items: center; min-height: 50px; padding: 0 calc(var(--c) - var(--lin)); font-variant-numeric: tabular-nums; }
+.rv-area .rv-lista .rv-l { padding: 0 calc(var(--c) - var(--ga) - 2 * var(--lin)); }
+.rv-pequena .rv-l { padding: 0 calc(var(--c) - var(--pa) - 3 * var(--lin)); }
+.rv-solta .rv-l + .rv-l, .rv-area .rv-lista .rv-l + .rv-l { border-top: 1px solid #e6e7e9; }
+.rv-pos { font-weight: 800; font-size: 17px; }
+.rv-nome { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 48px; color: var(--cal); text-decoration: none; font-weight: 600; }
+.rv-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) { .rv-nome:hover .rv-n { text-decoration: underline; text-underline-offset: 3px; } }
+.rv-ex { text-align: right; color: var(--cinza); }
+.rv-pts { text-align: right; font-weight: 800; font-size: 20px; }
+.rv-lider .rv-pos, .rv-lider .rv-n, .rv-lider .rv-pts { color: var(--vermelho); }
+.rv-lider { min-height: 58px; }
+.rv-lider .rv-pts { font-size: 24px; }
+.rv-ft { flex: none; width: 28px; height: 28px; overflow: hidden; border-radius: 50%; background: #e7e8ea; }
+.rv-ft-grande { width: 80px; height: 80px; }
+.rv-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pp-c .sem-foto { display: grid; place-items: center; width: 100%; height: 100%; background: #e7e8ea; color: #44494f; font-weight: 700; font-size: 12px; }
+.rv-ft-grande .sem-foto { font-size: 28px; }
+
+.rv-legenda { margin-top: 14px; font-size: 14px; color: var(--cinza); }
+.rv-zero { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; }
+.rv-zero a { display: inline-flex; min-height: 44px; align-items: center; color: var(--cal); }
+.rv-nota { max-width: 720px; margin: 0 auto; padding: 0 16px 28px; font-size: 14px; color: var(--cinza); }
+
+/* ---- Jogador ---- */
+.rv-voltar { display: inline-flex; align-items: center; min-height: 44px; color: var(--cal); font-weight: 700; }
+.rv-jog { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
+.rv-fig { margin-top: 14px; }
+.rv-svg { display: block; width: 100%; max-width: 520px; height: auto; overflow: visible; font-family: var(--f); }
+.rv-s-linha { fill: none; stroke: var(--cal); stroke-width: 2; }
+.rv-s-area { fill: var(--zona); stroke: var(--cal); stroke-width: 2; }
+.rv-s-corrida { fill: none; stroke: var(--cal); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.rv-s-ponto circle { fill: var(--branco); stroke: var(--cal); stroke-width: 2; }
+.rv-s-ponto text { font-size: 12px; font-weight: 800; text-anchor: middle; fill: var(--cal); font-variant-numeric: tabular-nums; }
+.rv-s-ponto.atual circle { fill: var(--vermelho); stroke: var(--vermelho); }
+.rv-s-ponto.atual text { fill: #fff; }
+.rv-s-mes { font-size: 13px; text-anchor: middle; fill: var(--cinza); }
+.rv-s-mes.atual { fill: var(--cal); font-weight: 800; }
+.rv-s-sem { font-size: 11px; text-anchor: middle; fill: var(--cinza); }
+
+.rv-tabela { width: 100%; margin-top: 26px; border-collapse: collapse; }
+.rv-tabela td:nth-child(n + 3), .rv-tabela tfoot td { font-variant-numeric: tabular-nums; }
+.rv-tabela caption { padding-bottom: 8px; text-align: left; font-size: 22px; font-weight: 800; }
+.rv-tabela th, .rv-tabela td { height: 48px; padding: 0 8px; border-bottom: 1px solid #e6e7e9; text-align: right; }
+.rv-tabela :is(thead th:first-child, tbody th, tfoot th) { text-align: left; }
+.rv-tabela thead th { height: 36px; font-size: 13px; font-weight: 600; color: var(--cinza); border-bottom: var(--lin) solid var(--cal); }
+.rv-tabela tbody th { font-weight: 400; }
+.rv-tabela tbody th a { color: var(--cal); display: inline-flex; min-height: 44px; align-items: center; }
+.rv-tabela tr.rv-atual > * { font-weight: 800; }
+.rv-tabela tr.rv-atual th a { color: var(--vermelho); }
+.rv-tabela tfoot > tr > * { border-top: var(--lin) solid var(--cal); border-bottom: 0; font-weight: 800; }
+
+@media (min-width: 720px) {
+  .pp-c { --c: 48px; --ga: 18px; --pa: 34px; }
+  .rv-cab, .rv-l { grid-template-columns: 34px minmax(0, 1fr) 40px 52px; }
+  .rv-ft { width: 32px; height: 32px; }
+  .rv-corpo { padding: 30px 24px 40px; }
+  .rv-corpo h1 { font-size: 42px; }
+  .rv-meialua { width: 120px; height: 20px; border-radius: 0 0 60px 60px; }
+  .rv-meialua-baixo { border-radius: 60px 60px 0 0; }
+}
