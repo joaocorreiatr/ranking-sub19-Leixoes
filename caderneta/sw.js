@@ -1,7 +1,7 @@
 // Caderneta: rede primeiro (vê sempre a versão publicada); sem rede, usa a última cópia.
-const CACHE = 'caderneta-v1';
+const CACHE = 'caderneta-v2';
 const BASE = ['./', './index.html', './app.js', './dados.js', './cortar.js', './caderneta.css', './manifest.webmanifest',
-  '../js/backend/index.js', '../js/backend/local.js', '../js/backend/supabase.js', '../js/config.js', '../js/util.js', '../js/ranking.js',
+  '../js/backend/index.js', '../js/backend/local.js', '../js/backend/dados-iniciais.js', '../js/backend/supabase.js', '../js/config.js', '../js/util.js', '../js/ranking.js',
   '../vendor/supabase.js', '../fonts/propostas/big-shoulders.woff2', '../fonts/propostas/atkinson-400.woff2', '../fonts/propostas/atkinson-700.woff2',
   '../icons/icon.svg', '../icons/icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => self.skipWaiting())));

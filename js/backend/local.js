@@ -1,50 +1,23 @@
 // Backend de DEMONSTRAÇÃO: guarda tudo no browser (localStorage) e sincroniza
 // separadores abertos no mesmo computador (BroadcastChannel).
 // Serve para experimentar a app sem contas: abrir o ecrã num separador e o treinador noutro.
-import { uuid, monthKey, prevMonthKey, dayKey } from '../util.js';
-import { CORES } from '../cores.js';
+import { uuid, monthKey } from '../util.js';
 
-const KEY = 'rk-demo-db-v1';
-const NOMES = [
-  'Rodrigo Ferreira', 'Tiago Moreira', 'Diogo Carvalho', 'Gonçalo Pinto', 'Afonso Teixeira',
-  'Martim Sousa', 'Duarte Ribeiro', 'Tomás Lopes', 'Rafael Monteiro', 'Francisco Neves',
-  'Gustavo Barros', 'Simão Rocha', 'Lourenço Matos', 'Henrique Cardoso', 'Vasco Mendes',
-  'Bernardo Pires', 'Salvador Costa', 'Leonardo Antunes', 'Miguel Fonseca', 'André Soares',
-  'Pedro Correia', 'Rúben Azevedo', 'João Faria', 'Dinis Vieira', 'Guilherme Nunes',
-];
+import { PLANTEL, MES_IMPORTADO, ORIGEM } from './dados-iniciais.js';
+
+// v2: arranca com o plantel real e os pontos de dezembro (a v1, com dados inventados, fica guardada
+// no browser como estava; não é apagada).
+const KEY = 'rk-demo-db-v2';
 
 function seed() {
-  const jogadores = NOMES.map((nome, i) => ({ id: uuid(), nome, numero: i + 1, foto: null, ativo: true }));
   const treinadores = [{ id: uuid(), nome: 'Mister', pin: '1234', ativo: true }];
-  const registos = [];
-  const agora = new Date();
-  const rnd = mulberry(7);
-  // Mês anterior: alguns treinos para haver "Jogador do mês".
-  const mk = monthKey(agora), pmk = prevMonthKey(mk);
-  const dias = [];
-  for (let d = 3; d <= 27; d += 3) dias.push(new Date(`${pmk}-${String(d).padStart(2, '0')}T19:00:00Z`));
-  const hojeDia = Number(dayKey(agora).slice(8));
-  for (let d = 2; d < hojeDia; d += 2) dias.push(new Date(`${mk}-${String(d).padStart(2, '0')}T19:00:00Z`));
-  for (const dia of dias) {
-    for (let k = 0; k < 4; k++) {
-      const vencedores = jogadores.filter(() => rnd() < 0.42);
-      registos.push({
-        id: uuid(), criado_em: new Date(dia.getTime() + k * 900e3).toISOString(), tipo: 'exercicio',
-        nome: ['Rondo 5x2', 'Jogo reduzido', 'Finalização', 'Posse 7x7'][k], anulado: false,
-        treinador_id: treinadores[0].id,
-        entradas: vencedores.map(j => ({ j: j.id, p: [3, 3, 5, 2][k], l: 1, c: CORES[k].id })),
-      });
-    }
-  }
-  return {
-    jogadores, treinadores, registos,
-    estado: {},
-    exercicios: [{ nome: 'Rondo 5x2', pontos: 3 }, { nome: 'Jogo reduzido', pontos: 3 }, { nome: 'Finalização', pontos: 5 }, { nome: 'Posse 7x7', pontos: 2 }],
-  };
-}
-
-function mulberry(a) {
-  return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const jogadores = PLANTEL.map(j => ({ id: j.id, nome: j.nome, numero: null, foto: null, ativo: true }));
+  const registos = PLANTEL.filter(j => j.pontos).map(j => ({
+    id: `ini-${MES_IMPORTADO}-${j.id}`, tipo: 'ajuste', nome: ORIGEM, anulado: false, treinador_id: null,
+    criado_em: `${MES_IMPORTADO}-01T12:00:00.000Z`,
+    entradas: [{ j: j.id, p: j.pontos, l: null, c: null }],
+  }));
+  return { jogadores, treinadores, registos, estado: {}, exercicios: [] };
 }
 
 export class LocalBackend {

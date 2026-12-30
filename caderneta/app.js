@@ -87,6 +87,8 @@ function foto(j, cls = 'cd-img') {
     ? `<img class="${cls}" src="${esc(j.foto)}" alt="" decoding="async">`
     : `<span class="${cls} cd-sem-foto" aria-hidden="true">${esc(iniciais(j?.nome))}</span>`;
 }
+// Nome no cromo: completo se couber ("Daniel da Costa"), senão primeiro e último.
+const nomeCromo = n => (n.length <= 18 ? n : nomeCurto(n));
 const ligacaoJog = (x, mes) => `#/jogador/${encodeURIComponent(x.id)}/${mes}`;
 
 // ---------------------------------------------------------------- página do mês
@@ -103,13 +105,13 @@ function paginaMes(mes) {
     </div>
     ${m ? `
       <section class="cd-mes" aria-labelledby="cd-mes-t">
-        <h2 id="cd-mes-t" class="cd-mes-t">Melhor de ${mesMin(mes)}</h2>
+        <h2 id="cd-mes-t" class="cd-mes-t">${colados[1]?.pos === 1 ? `Empatados em 1.º em ${mesMin(mes)}` : `Melhor de ${mesMin(mes)}`}</h2>
         <a class="cd-cromo cd-cromo-mes" href="${ligacaoJog(m, mes)}" aria-label="Ver jogador: ${esc(m.nome)}, 1.º com ${m.total} pontos">
           <span class="cd-brilho" aria-hidden="true"></span>
           <span class="cd-pos">1</span>
           <span class="cd-ft">${foto(m)}</span>
           <span class="cd-faixa"><span class="cd-nome">${esc(m.nome)}</span><span class="cd-pts"><b>${fmt.format(m.total)}</b> pts</span></span>
-          <span class="cd-extra">${m.vitorias} ${m.vitorias === 1 ? 'exercício ganho' : 'exercícios ganhos'}</span>
+          ${m.vitorias ? `<span class="cd-extra">${m.vitorias} ${m.vitorias === 1 ? 'exercício ganho' : 'exercícios ganhos'}</span>` : ''}
         </a>
         ${dadosMelhor(mes, m, colados)}
       </section>` : '<p class="cd-vazia">Ainda não há pontos este mês.</p>'}
@@ -119,14 +121,14 @@ function paginaMes(mes) {
           <li><a class="cd-cromo" href="${ligacaoJog(x, mes)}" aria-label="Ver jogador: ${esc(x.nome)}, ${x.pos}.º com ${x.total} pontos">
             <span class="cd-pos">${x.pos}</span>
             <span class="cd-ft">${foto(x)}</span>
-            <span class="cd-faixa"><span class="cd-nome">${esc(nomeCurto(x.nome))}</span><span class="cd-pts"><b>${fmt.format(x.total)}</b> pts</span></span>
+            <span class="cd-faixa"><span class="cd-nome">${esc(nomeCromo(x.nome))}</span><span class="cd-pts"><b>${fmt.format(x.total)}</b> pts</span></span>
           </a></li>`).join('')}
       </ol>` : ''}
     ${porColar.length ? `
       <h2 class="cd-sec">Por colar</h2>
       <p class="cd-sec-sub">Ainda sem pontos este mês.</p>
       <ul class="cd-grelha cd-por-colar">
-        ${porColar.map(x => `<li><a class="cd-ranhura" href="${ligacaoJog(x, mes)}" aria-label="Ver jogador: ${esc(x.nome)}, sem pontos este mês"><span class="cd-num">${x.numero ?? ''}</span><span class="cd-rnome">${esc(nomeCurto(x.nome))}</span></a></li>`).join('')}
+        ${porColar.map(x => `<li><a class="cd-ranhura" href="${ligacaoJog(x, mes)}" aria-label="Ver jogador: ${esc(x.nome)}, sem pontos este mês"><span class="cd-num">${x.numero ?? ''}</span><span class="cd-rnome">${esc(nomeCromo(x.nome))}</span></a></li>`).join('')}
       </ul>` : ''}`;
 }
 
@@ -137,8 +139,10 @@ function dadosMelhor(mes, m, colados) {
   const dif = seg ? m.total - seg.total : null;
   return `<dl class="cd-mes-dados">
     <div><dt>Pontos</dt><dd>${fmt.format(m.total)}</dd></div>
-    <div><dt>Exercícios ganhos</dt><dd>${m.vitorias}</dd></div>
-    ${seg ? `<div><dt>Vantagem para o 2.º</dt><dd>${dif} ${dif === 1 ? 'ponto' : 'pontos'}</dd></div>` : ''}
+    ${m.vitorias ? `<div><dt>Exercícios ganhos</dt><dd>${m.vitorias}</dd></div>` : ''}
+    ${seg && seg.pos === 1
+      ? `<div><dt>Empatado em 1.º com</dt><dd>${esc(colados.filter(x => x.pos === 1 && x.id !== m.id).map(x => nomeCurto(x.nome)).join(', '))}</dd></div>`
+      : seg ? `<div><dt>Vantagem para o 2.º</dt><dd>${fmt.format(dif)} ${dif === 1 ? 'ponto' : 'pontos'}</dd></div>` : ''}
     ${i > 0 ? `<div><dt>Em ${mesMin(d.meses[i - 1])}</dt><dd>${ant ? `${ant.pos}.º` : 'Sem pontos'}</dd></div>` : ''}
   </dl>`;
 }
@@ -205,8 +209,8 @@ function paginaFotos() {
       ${todos.map(j => `<li>
         <button class="${j.foto ? 'cd-cromo cd-cromo-foto' : 'cd-ranhura cd-ranhura-foto'}" data-j="${j.id}" aria-label="${j.foto ? 'Trocar a foto de' : 'Colar a foto de'} ${esc(j.nome)}">
           ${j.foto
-            ? `<span class="cd-ft">${foto(j)}</span><span class="cd-faixa"><span class="cd-nome">${esc(nomeCurto(j.nome))}</span><span class="cd-pts">Trocar foto</span></span>`
-            : `<span class="cd-num">${j.numero ?? ''}</span><span class="cd-rnome">${esc(nomeCurto(j.nome))}</span><span class="cd-colar">Colar foto</span>`}
+            ? `<span class="cd-ft">${foto(j)}</span><span class="cd-faixa"><span class="cd-nome">${esc(nomeCromo(j.nome))}</span><span class="cd-pts">Trocar foto</span></span>`
+            : `<span class="cd-num">${j.numero ?? ''}</span><span class="cd-rnome">${esc(nomeCromo(j.nome))}</span><span class="cd-colar">Colar foto</span>`}
         </button>
       </li>`).join('')}
     </ul>` : '<p class="cd-vazia">Ainda não há jogadores no plantel. Adiciona-os na app do treinador.</p>'}`;
