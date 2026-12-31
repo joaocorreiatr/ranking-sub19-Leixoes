@@ -103,7 +103,7 @@ function paginaMes(mes) {
   const porColar = lista.filter(x => x.total === 0);
   const m = melhorDoMes(d, mes);
   const pag = d.meses.indexOf(mes) + 1;
-  const antigas = fotosAntigas().length;
+  const antigas = fotosAntigas(be.modo === 'demo' ? 'rk-demo-db-v2' : null).length;
   return `
     ${antigas ? `<p class="cd-faixa-aviso">Este computador tem ${antigas} ${antigas === 1 ? 'foto guardada que ainda não está' : 'fotos guardadas que ainda não estão'} na nuvem. <a href="#/fotos">Recuperar fotos</a></p>` : ''}
     <div class="cd-cab">
@@ -204,7 +204,7 @@ function paginaFotos() {
   if (!auth) return paginaEntrar();
   const todos = d.jogadores.filter(j => j.ativo).sort((a, b) => (a.numero ?? 999) - (b.numero ?? 999) || a.nome.localeCompare(b.nome, 'pt'));
   const com = todos.filter(j => j.foto).length;
-  const antigas = fotosAntigas();
+  const antigas = fotosAntigas(be.modo === 'demo' ? 'rk-demo-db-v2' : null);
   return `
     <a class="cd-voltar" href="#/">Voltar à classificação</a>
     <div class="cd-cab">
@@ -330,7 +330,7 @@ function ligarFotos() {
     const ativos = d.jogadores.filter(j => j.ativo);
     revisao = {
       titulo: 'Recuperar fotos', texto: 'Estas fotos estavam guardadas neste computador. Confirma a que jogador pertence cada uma e carrega em Enviar.',
-      itens: fotosAntigas().map(f => ({ foto: f.foto, rotulo: f.nome ? `Guardada como “${f.nome}”` : 'Sem nome', para: sugerir(f.nome, ativos) })),
+      itens: fotosAntigas(be.modo === 'demo' ? 'rk-demo-db-v2' : null).map(f => ({ foto: f.foto, rotulo: f.nome ? `Guardada como “${f.nome}”` : 'Sem nome', para: sugerir(f.nome, ativos) })),
     };
     location.hash = '#/rever';
   });

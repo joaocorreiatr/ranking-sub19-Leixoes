@@ -15,12 +15,13 @@ export function marcarEnviada(foto) {
   localStorage.setItem(ENVIADAS_KEY, JSON.stringify([...s]));
 }
 
-/** Fotos guardadas neste browser (todas as versões dos dados de demonstração), sem repetidas. */
-export function fotosAntigas() {
+/** Fotos guardadas neste browser (versões dos dados de demonstração), sem repetidas.
+ *  `ignorar`: a chave que a app está a usar agora (só em modo demonstração). */
+export function fotosAntigas(ignorar = null) {
   const ja = enviadas(), vistas = new Set(), out = [];
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (!k || !k.startsWith('rk-demo-db')) continue;
+    if (!k || !k.startsWith('rk-demo-db') || k === ignorar) continue; // em demonstração, os dados em uso não contam
     let db; try { db = JSON.parse(localStorage.getItem(k)); } catch { continue; }
     for (const j of db?.jogadores || []) {
       if (!j?.foto || !String(j.foto).startsWith('data:image/')) continue;
