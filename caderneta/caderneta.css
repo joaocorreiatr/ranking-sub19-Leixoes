@@ -157,3 +157,26 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
   .cd-folha-fundo { align-items: center; }
   .cd-sheet { border: 3px solid var(--tinta); border-top: 6px solid var(--vermelho); }
 }
+
+/* ---- Recuperar e importar fotos ---- */
+.cd-faixa-aviso { margin-bottom: 18px; padding: 12px 14px; border: 3px solid var(--tinta); background: #fff4c2; font-weight: 700; }
+.cd-faixa-aviso a { color: var(--tinta); }
+.cd-aviso { margin-top: 18px; padding: 16px; border: 3px solid var(--tinta); background: #fff4c2; }
+.cd-aviso h2 { font: 800 26px/1.05 var(--titulo); }
+.cd-aviso p { margin: 6px 0 12px; }
+.cd-acoes-fotos { display: grid; gap: 6px; margin-top: 16px; }
+.cd-acoes-fotos .cd-btn { justify-self: start; cursor: pointer; }
+.cd-feito { margin-top: 12px; padding: 12px 14px; border: 3px solid var(--tinta); background: #dff3e6; font-weight: 700; }
+.cd-rever { display: grid; gap: 12px; margin-top: 18px; }
+.cd-rv { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; align-items: start; padding: 10px; border: 3px solid var(--tinta); }
+.cd-rv-off { border-style: dashed; border-color: var(--ranhura); }
+.cd-rv-off .cd-rv-ft { opacity: 0.5; }
+.cd-rv-ft { aspect-ratio: 4 / 5; overflow: hidden; background: #e9eaec; }
+.cd-rv-txt { display: grid; gap: 6px; min-width: 0; }
+.cd-rv-origem { font-size: 14px; color: var(--cinza); overflow-wrap: anywhere; }
+.cd-rv-sel { display: grid; gap: 4px; font-weight: 700; }
+.cd-rv-sel select { min-height: 48px; padding: 0 10px; border: 3px solid var(--tinta); background: #fff; font: inherit; font-weight: 400; }
+.cd-rv-nota { font-size: 14px; }
+.cd-rv-erro { color: var(--vermelho-esc); font-weight: 700; }
+.cd-rv-fim { position: sticky; bottom: 0; display: grid; gap: 6px; margin-top: 16px; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--papel); border-top: 3px solid var(--tinta); }
+.cd-rv-fim .cd-btn { width: 100%; }

@@ -4,6 +4,8 @@ import { backend } from '../js/backend/index.js';
 import { monthKey, monthOnly, esc, iniciais, nomeCurto } from '../js/util.js';
 import { carregar, classificacao, comPontos, melhorDoMes, evolucao, mesEscolhido } from './dados.js';
 import { carregarImagem, ligarCorte } from './cortar.js';
+import { fotosAntigas, sugerir, marcarEnviada } from './recuperar.js';
+import { prepararFoto, nomeDoFicheiro } from '../js/foto.js';
 
 const AUTH_KEY = 'rk-caderneta-auth';
 const app = document.getElementById('app');
@@ -16,6 +18,7 @@ let be, d;
 let auth = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
 let jaColou = false;          // o cromo do mês só se "cola" (anima) uma vez por visita
 let folhaAberta = null;
+let revisao = null;           // fotos à espera de confirmação (recuperadas ou importadas)
 
 // ---------------------------------------------------------------- arranque
 (async function iniciar() {
@@ -52,6 +55,7 @@ function rota() {
   const p = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   if (p[0] === 'jogador') return { vista: 'jogador', id: decodeURIComponent(p[1] || ''), mes: p[2] };
   if (p[0] === 'fotos') return { vista: 'fotos' };
+  if (p[0] === 'rever') return { vista: 'rever' };
   return { vista: 'mes', mes: p[0] };
 }
 
@@ -61,23 +65,24 @@ function desenhar(rolarTopo) {
   const mes = mesEscolhido(d, r.mes);
   const j = r.vista === 'jogador' ? d.porId.get(r.id) : null;
   if (r.vista === 'jogador' && !j) { location.replace(`#/${mes}`); return; }
-  document.title = r.vista === 'fotos' ? 'Colar fotos | Caderneta Sub-19' : j ? `${j.nome} | Caderneta Sub-19` : `${monthOnly(mes)} | Caderneta Sub-19`;
+  const gestao = r.vista === 'fotos' || r.vista === 'rever';
+  document.title = gestao ? 'Colar fotos | Caderneta Sub-19' : j ? `${j.nome} | Caderneta Sub-19` : `${monthOnly(mes)} | Caderneta Sub-19`;
   app.innerHTML = `
     <div class="cd">
       <header class="cd-topo">
         <a class="cd-marca" href="#/">Caderneta Sub-19</a>
-        ${r.vista === 'fotos' ? '' : '<a class="cd-topo-link" href="#/fotos">Colar fotos</a>'}
+        ${gestao ? '' : '<a class="cd-topo-link" href="#/fotos">Colar fotos</a>'}
       </header>
-      ${r.vista === 'fotos' ? '' : `
+      ${gestao ? '' : `
         <nav class="cd-paginas" aria-label="Páginas da caderneta (meses)">
           ${d.meses.map((m, i) => `<a href="#/${j ? `jogador/${encodeURIComponent(j.id)}/` : ''}${m}" ${m === mes ? 'aria-current="page"' : ''}><span class="cd-pn">${i + 1}</span>${mesCurto(m)}</a>`).join('')}
         </nav>`}
-      <main class="cd-folha">${r.vista === 'fotos' ? paginaFotos() : j ? paginaJogador(j, mes) : paginaMes(mes)}</main>
+      <main class="cd-folha">${r.vista === 'rever' ? paginaRever() : r.vista === 'fotos' ? paginaFotos() : j ? paginaJogador(j, mes) : paginaMes(mes)}</main>
       <footer class="cd-rodape">${be.modo === 'demo' ? 'Modo de demonstração: os dados ficam só neste aparelho.' : 'Leixões Sport Club'}</footer>
     </div>`;
   const ativo = app.querySelector('.cd-paginas [aria-current]');
   if (ativo) ativo.parentElement.scrollLeft = ativo.offsetLeft - ativo.parentElement.clientWidth / 2 + ativo.offsetWidth / 2;
-  if (r.vista === 'fotos') ligarFotos(); else { ligarBrilho(); if (!jaColou) { colar(app.querySelector('.cd-cromo-mes')); jaColou = true; } }
+  if (r.vista === 'rever') ligarRever(); else if (r.vista === 'fotos') ligarFotos(); else { ligarBrilho(); if (!jaColou) { colar(app.querySelector('.cd-cromo-mes')); jaColou = true; } }
   scrollTo(0, rolarTopo ? 0 : y);
 }
 
@@ -98,7 +103,9 @@ function paginaMes(mes) {
   const porColar = lista.filter(x => x.total === 0);
   const m = melhorDoMes(d, mes);
   const pag = d.meses.indexOf(mes) + 1;
+  const antigas = fotosAntigas().length;
   return `
+    ${antigas ? `<p class="cd-faixa-aviso">Este computador tem ${antigas} ${antigas === 1 ? 'foto guardada que ainda não está' : 'fotos guardadas que ainda não estão'} na nuvem. <a href="#/fotos">Recuperar fotos</a></p>` : ''}
     <div class="cd-cab">
       <h1>Classificação de ${mesMin(mes)}</h1>
       <p>Página ${pag} de ${d.meses.length}. ${colados.length ? `${colados.length} ${colados.length === 1 ? 'cromo colado' : 'cromos colados'}${porColar.length ? `, ${porColar.length} por colar` : ''}.` : ''}${mes === monthKey() ? ' O mês ainda está a decorrer.' : ''}</p>
@@ -128,7 +135,7 @@ function paginaMes(mes) {
       <h2 class="cd-sec">Por colar</h2>
       <p class="cd-sec-sub">Ainda sem pontos este mês.</p>
       <ul class="cd-grelha cd-por-colar">
-        ${porColar.map(x => `<li><a class="cd-ranhura" href="${ligacaoJog(x, mes)}" aria-label="Ver jogador: ${esc(x.nome)}, sem pontos este mês"><span class="cd-num">${x.numero ?? ''}</span><span class="cd-rnome">${esc(nomeCromo(x.nome))}</span></a></li>`).join('')}
+        ${porColar.map(x => `<li><a class="cd-ranhura" href="${ligacaoJog(x, mes)}" aria-label="Ver jogador: ${esc(x.nome)}, sem pontos este mês"><span class="cd-num">${esc(String(x.numero ?? iniciais(x.nome)))}</span><span class="cd-rnome">${esc(nomeCromo(x.nome))}</span></a></li>`).join('')}
       </ul>` : ''}`;
 }
 
@@ -180,7 +187,7 @@ function paginaJogador(j, mes) {
       ${ev.map(e => `<li>
         ${e.pos
           ? `<a class="cd-mini" href="#/${e.mes}" aria-label="${monthOnly(e.mes)}: ${e.pos}.º com ${e.total} pontos"><span class="cd-pos">${e.pos}</span><span class="cd-ft">${foto(j)}</span><span class="cd-mini-pts">${fmt.format(e.total)}</span></a>`
-          : `<span class="cd-ranhura cd-mini-vazio" aria-label="${monthOnly(e.mes)}: sem pontos"><span class="cd-num">${j.numero ?? ''}</span></span>`}
+          : `<span class="cd-ranhura cd-mini-vazio" aria-label="${monthOnly(e.mes)}: sem pontos"><span class="cd-num">${esc(String(j.numero ?? iniciais(j.nome)))}</span></span>`}
         <span class="cd-mini-mes ${e.mes === mes ? 'cd-atual' : ''}">${mesCurto(e.mes)}</span>
       </li>`).join('')}
     </ol>
@@ -197,6 +204,7 @@ function paginaFotos() {
   if (!auth) return paginaEntrar();
   const todos = d.jogadores.filter(j => j.ativo).sort((a, b) => (a.numero ?? 999) - (b.numero ?? 999) || a.nome.localeCompare(b.nome, 'pt'));
   const com = todos.filter(j => j.foto).length;
+  const antigas = fotosAntigas();
   return `
     <a class="cd-voltar" href="#/">Voltar à classificação</a>
     <div class="cd-cab">
@@ -205,15 +213,107 @@ function paginaFotos() {
     </div>
     <div class="cd-progresso" role="progressbar" aria-label="Fotos coladas" aria-valuemin="0" aria-valuemax="${todos.length}" aria-valuenow="${com}"><i style="transform:scaleX(${todos.length ? com / todos.length : 0})"></i></div>
     <p class="cd-sessao">Entraste como ${esc(auth.nome)}. <button class="cd-link" id="sair">Sair</button></p>
+    ${antigas.length ? `
+      <section class="cd-aviso" aria-labelledby="cd-av-t">
+        <h2 id="cd-av-t">Há ${antigas.length} ${antigas.length === 1 ? 'foto guardada' : 'fotos guardadas'} neste computador</h2>
+        <p>São de quando a app ainda não estava ligada à nuvem e só se veem aqui. Envia-as para que apareçam em todos os telemóveis.</p>
+        <button class="cd-btn" id="recuperar">Recuperar ${antigas.length === 1 ? 'a foto' : `as ${antigas.length} fotos`}</button>
+      </section>` : ''}
+    <div class="cd-acoes-fotos">
+      <label class="cd-btn cd-btn-leve">Importar várias fotos<input type="file" accept="image/*" multiple id="importar" hidden></label>
+      <p class="cd-sec-sub">Se o nome de cada ficheiro for o nome do jogador (ex.: <b>Martim Sousa.jpg</b>), a app associa-as sozinha. Confirmas antes de enviar.</p>
+    </div>
     ${todos.length ? `<ul class="cd-grelha cd-fotos">
       ${todos.map(j => `<li>
         <button class="${j.foto ? 'cd-cromo cd-cromo-foto' : 'cd-ranhura cd-ranhura-foto'}" data-j="${j.id}" aria-label="${j.foto ? 'Trocar a foto de' : 'Colar a foto de'} ${esc(j.nome)}">
           ${j.foto
             ? `<span class="cd-ft">${foto(j)}</span><span class="cd-faixa"><span class="cd-nome">${esc(nomeCromo(j.nome))}</span><span class="cd-pts">Trocar foto</span></span>`
-            : `<span class="cd-num">${j.numero ?? ''}</span><span class="cd-rnome">${esc(nomeCromo(j.nome))}</span><span class="cd-colar">Colar foto</span>`}
+            : `<span class="cd-num">${esc(String(j.numero ?? iniciais(j.nome)))}</span><span class="cd-rnome">${esc(nomeCromo(j.nome))}</span><span class="cd-colar">Colar foto</span>`}
         </button>
       </li>`).join('')}
     </ul>` : '<p class="cd-vazia">Ainda não há jogadores no plantel. Adiciona-os na app do treinador.</p>'}`;
+}
+
+function paginaRever() {
+  if (!auth || !revisao) { setTimeout(() => location.replace('#/fotos')); return ''; }
+  const js = d.jogadores.filter(j => j.ativo).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+  const usados = new Map();
+  revisao.itens.forEach(it => { if (it.para) usados.set(it.para, (usados.get(it.para) || 0) + 1); });
+  const n = revisao.itens.filter(it => it.para).length;
+  return `
+    <a class="cd-voltar" href="#/fotos">Voltar a colar fotos</a>
+    <div class="cd-cab"><h1>${revisao.titulo}</h1><p>${revisao.texto}</p></div>
+    ${revisao.itens.length ? `
+      <ol class="cd-rever">
+        ${revisao.itens.map((it, i) => {
+          const alvo = it.para ? d.porId.get(it.para) : null;
+          return `<li class="cd-rv ${it.para ? '' : 'cd-rv-off'}">
+            <span class="cd-rv-ft"><img class="cd-img" src="${esc(it.foto)}" alt=""></span>
+            <div class="cd-rv-txt">
+              <span class="cd-rv-origem">${esc(it.rotulo)}</span>
+              <label class="cd-rv-sel">Jogador
+                <select data-i="${i}">
+                  <option value="">Não usar</option>
+                  ${js.map(j => `<option value="${j.id}" ${j.id === it.para ? 'selected' : ''}>${esc(j.nome)}</option>`).join('')}
+                </select>
+              </label>
+              ${alvo?.foto ? '<span class="cd-rv-nota">Já tem foto: vai ser trocada.</span>' : ''}
+              ${it.para && usados.get(it.para) > 1 ? '<span class="cd-rv-nota cd-rv-erro">Este jogador está escolhido em mais de uma foto.</span>' : ''}
+            </div>
+          </li>`;
+        }).join('')}
+      </ol>
+      <div class="cd-rv-fim">
+        <p class="cd-erro-txt" id="erroRv" hidden></p>
+        <p class="cd-sec-sub" id="progRv" role="status"></p>
+        <button class="cd-btn" id="enviar" ${n ? '' : 'disabled'}>${n ? `Enviar ${n} ${n === 1 ? 'foto' : 'fotos'}` : 'Escolhe pelo menos um jogador'}</button>
+      </div>` : '<p class="cd-vazia">Não há fotos para enviar.</p>'}`;
+}
+
+function ligarRever() {
+  if (!revisao) return;
+  app.querySelectorAll('.cd-rever select').forEach(s => s.addEventListener('change', () => {
+    revisao.itens[Number(s.dataset.i)].para = s.value || null;
+    desenhar(false);
+  }));
+  app.querySelector('#enviar')?.addEventListener('click', async e => {
+    const b = e.currentTarget, prog = app.querySelector('#progRv'), er = app.querySelector('#erroRv');
+    const lista = revisao.itens.filter(it => it.para);
+    const repetidos = lista.map(it => it.para).filter((id, i, a) => a.indexOf(id) !== i);
+    if (repetidos.length) { er.textContent = 'Há jogadores escolhidos em mais de uma foto. Corrige antes de enviar.'; er.hidden = false; return; }
+    b.disabled = true; app.querySelectorAll('.cd-rever select').forEach(s => { s.disabled = true; });
+    let ok = 0;
+    for (const it of lista) {
+      prog.textContent = `A enviar ${ok + 1} de ${lista.length}…`;
+      const j = d.porId.get(it.para);
+      try {
+        const row = await be.guardarJogador(auth, { id: j.id, nome: j.nome, numero: j.numero ?? null, foto: it.foto, ativo: j.ativo });
+        const atual = row || { ...j, foto: it.foto };
+        const k = d.jogadores.findIndex(x => x.id === j.id); if (k >= 0) d.jogadores[k] = atual;
+        d.porId.set(j.id, atual);
+        marcarEnviada(it.foto);
+        it.enviada = true; ok++;
+      } catch (err) {
+        if (err.auth) { sairSessao(true); return; }
+        er.textContent = err.rede ? `Sem ligação: ${ok} de ${lista.length} enviadas. Volta a carregar em Enviar para continuar.` : err.message;
+        er.hidden = false;
+        revisao.itens = revisao.itens.filter(x => !x.enviada);
+        b.disabled = false; app.querySelectorAll('.cd-rever select').forEach(s => { s.disabled = false; });
+        return;
+      }
+    }
+    d = (await import('./dados.js')).montar(d.jogadores, d.registos, d.meses);
+    revisao = null;
+    location.hash = '#/fotos';
+    setTimeout(() => alertaFeito(ok), 50);
+  });
+}
+
+function alertaFeito(n) {
+  const p = document.createElement('p');
+  p.className = 'cd-feito'; p.setAttribute('role', 'status');
+  p.textContent = `${n} ${n === 1 ? 'foto enviada' : 'fotos enviadas'}. Já aparecem em todos os telemóveis.`;
+  app.querySelector('.cd-cab')?.after(p);
 }
 
 function paginaEntrar() {
@@ -226,6 +326,27 @@ function paginaEntrar() {
 function ligarFotos() {
   if (!auth) return ligarEntrar();
   app.querySelector('#sair').addEventListener('click', () => sairSessao(true));
+  app.querySelector('#recuperar')?.addEventListener('click', () => {
+    const ativos = d.jogadores.filter(j => j.ativo);
+    revisao = {
+      titulo: 'Recuperar fotos', texto: 'Estas fotos estavam guardadas neste computador. Confirma a que jogador pertence cada uma e carrega em Enviar.',
+      itens: fotosAntigas().map(f => ({ foto: f.foto, rotulo: f.nome ? `Guardada como “${f.nome}”` : 'Sem nome', para: sugerir(f.nome, ativos) })),
+    };
+    location.hash = '#/rever';
+  });
+  app.querySelector('#importar')?.addEventListener('change', async e => {
+    const files = [...e.target.files]; if (!files.length) return;
+    const lbl = e.target.parentElement; lbl.firstChild.textContent = `A preparar ${files.length} fotos…`;
+    const ativos = d.jogadores.filter(j => j.ativo), itens = [];
+    for (const f of files) {
+      try {
+        const { nome } = nomeDoFicheiro(f.name);
+        itens.push({ foto: await prepararFoto(f, 480), rotulo: `Ficheiro “${f.name}”`, para: sugerir(nome, ativos) });
+      } catch { /* ficheiro que não é imagem: ignora */ }
+    }
+    revisao = { titulo: 'Importar fotos', texto: 'Confirma a que jogador pertence cada foto e carrega em Enviar. As que não quiseres, deixa em “Não usar”.', itens };
+    location.hash = '#/rever';
+  });
   app.querySelector('.cd-fotos')?.addEventListener('click', e => {
     const b = e.target.closest('[data-j]'); if (!b) return;
     escolherFoto(d.porId.get(b.dataset.j));
