@@ -188,6 +188,22 @@ end $$;
 -- Recuperação (só no SQL Editor do Supabase, se ninguém souber o PIN):
 --   update treinadores set pin_hash = extensions.crypt('1234', extensions.gen_salt('bf')) where nome = 'NOME';
 
+-- ---------- Permissões explícitas ----------
+-- Os projetos Supabase recentes não dão permissões automáticas a tabelas criadas por SQL.
+-- Leitura pública (com RLS) só nestas quatro tabelas; treinadores fica fechada.
+grant usage on schema public to anon, authenticated;
+grant select on public.jogadores, public.registos, public.estado, public.exercicios to anon, authenticated;
+revoke all on public.treinadores from anon, authenticated;
+revoke insert, update, delete, truncate on public.jogadores, public.registos, public.estado, public.exercicios from anon, authenticated;
+grant execute on function
+  public.listar_treinadores(), public.criar_primeiro_treinador(text, text), public.login_treinador(uuid, text),
+  public.criar_treinador(uuid, text, text, text), public.registar(uuid, text, uuid, text, text, jsonb, timestamptz),
+  public.anular(uuid, text, uuid), public.set_estado(uuid, text, text, jsonb),
+  public.guardar_jogador(uuid, text, uuid, text, int, text, boolean), public.eliminar_jogador(uuid, text, uuid),
+  public.alterar_pin(uuid, text, text), public.remover_treinador(uuid, text, uuid)
+  to anon, authenticated;
+revoke all on function public._verificar_pin(uuid, text) from public, anon, authenticated;
+
 -- ---------- Tempo real ----------
 do $$
 declare t text;
